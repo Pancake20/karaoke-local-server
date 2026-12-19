@@ -1,0 +1,217 @@
+name: karaoke-site
+
+# Compose khusus Local Server site (tanpa Cloud/Superadmin).
+# Semua konfigurasi dibaca dari deploy/local/.env (dibuat oleh install.sh).
+
+x-site-env: &site-env
+  APP_NAME: "Karaoke KiosK Local Server"
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${LOCAL_APP_KEY:-}
+  APP_URL: "${SITE_SCHEME:-http}://${SITE_HOST:-localhost}:${SITE_PORT:-8080}"
+  APP_TIMEZONE: Asia/Jakarta
+  APP_VERSION: ${APP_VERSION:-1.0.0}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-warning}
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_DATABASE: ${DB_DATABASE:-karaoke_local}
+  DB_USERNAME: ${DB_USERNAME:-karaoke}
+  DB_PASSWORD: ${DB_PASSWORD:-}
+  CACHE_STORE: redis
+  SESSION_DRIVER: redis
+  SESSION_LIFETIME: 120
+  QUEUE_CONNECTION: redis
+  REDIS_CLIENT: predis
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  BROADCAST_CONNECTION: reverb
+  REVERB_APP_ID: ${REVERB_APP_ID:-}
+  REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+  REVERB_APP_SECRET: ${REVERB_APP_SECRET:-}
+  REVERB_HOST: local-reverb
+  REVERB_PORT: 8080
+  REVERB_SCHEME: http
+  REVERB_SERVER_HOST: 0.0.0.0
+  REVERB_SERVER_PORT: 8080
+  CLOUD_API_URL: ${CLOUD_API_URL:-}
+  SITE_CODE: ${SITE_CODE:-}
+  SITE_API_TOKEN: ${SITE_API_TOKEN:-}
+  CLOUD_SITE_TOKEN: ${SITE_API_TOKEN:-}
+  LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
+  FRONTEND_URL: "${SITE_SCHEME:-http}://${SITE_HOST:-localhost}:${SITE_PORT:-8080}"
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-${SITE_SCHEME:-http}://${SITE_HOST:-localhost}:${SITE_PORT:-8080}}
+  PAIRING_CODE_TTL_MINUTES: ${PAIRING_CODE_TTL_MINUTES:-10}
+  YOUTUBE_SEARCH_ENABLED: ${YOUTUBE_SEARCH_ENABLED:-true}
+  YOUTUBE_SEARCH_PROVIDER: ${YOUTUBE_SEARCH_PROVIDER:-sidecar}
+  YOUTUBE_SEARCH_URL: ${YOUTUBE_SEARCH_URL:-http://youtube-search:8080}
+  YOUTUBE_DATA_API_KEY: ${YOUTUBE_DATA_API_KEY:-}
+  YOUTUBE_SIDECAR_TIMEOUT: ${YOUTUBE_SIDECAR_TIMEOUT:-10}
+  YOUTUBE_SEARCH_CACHE_SECONDS: ${YOUTUBE_SEARCH_CACHE_SECONDS:-60}
+  YOUTUBE_STREAM_ENABLED: ${YOUTUBE_STREAM_ENABLED:-true}
+  YOUTUBE_STREAM_URL: ${YOUTUBE_STREAM_URL:-http://youtube-search:8080}
+  YOUTUBE_FFMPEG_PATH: ${YOUTUBE_FFMPEG_PATH:-/usr/bin/ffmpeg}
+  YOUTUBE_FFPROBE_PATH: ${YOUTUBE_FFPROBE_PATH:-/usr/bin/ffprobe}
+  YOUTUBE_MUX_DURATION_SECONDS: ${YOUTUBE_MUX_DURATION_SECONDS:-900}
+  YOUTUBE_MUX_SOURCE_MB: ${YOUTUBE_MUX_SOURCE_MB:-96}
+  YOUTUBE_MUX_OUTPUT_MB: ${YOUTUBE_MUX_OUTPUT_MB:-192}
+  YOUTUBE_MUX_DISK_MB: ${YOUTUBE_MUX_DISK_MB:-512}
+  YOUTUBE_MUX_DOWNLOAD_TIMEOUT: ${YOUTUBE_MUX_DOWNLOAD_TIMEOUT:-45}
+  YOUTUBE_MUX_PROCESS_TIMEOUT: ${YOUTUBE_MUX_PROCESS_TIMEOUT:-90}
+  YOUTUBE_MUX_CONCURRENCY: ${YOUTUBE_MUX_CONCURRENCY:-1}
+  YOUTUBE_YTDLP_ENABLED: ${YOUTUBE_YTDLP_ENABLED:-true}
+  YOUTUBE_YTDLP_PATH: ${YOUTUBE_YTDLP_PATH:-/usr/local/bin/yt-dlp}
+  YOUTUBE_YTDLP_FORMAT: "${YOUTUBE_YTDLP_FORMAT:-bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]}"
+  YOUTUBE_YTDLP_TIMEOUT: ${YOUTUBE_YTDLP_TIMEOUT:-150}
+  YOUTUBE_YTDLP_MAX_MB: ${YOUTUBE_YTDLP_MAX_MB:-192}
+  YOUTUBE_YTDLP_TTL_SECONDS: ${YOUTUBE_YTDLP_TTL_SECONDS:-21600}
+  YOUTUBE_CACHE_ENABLED: ${YOUTUBE_CACHE_ENABLED:-true}
+  YOUTUBE_CACHE_DIR: ${YOUTUBE_CACHE_DIR:-/var/www/html/storage/app/youtube-cache}
+  YOUTUBE_CACHE_MAX_MB: ${YOUTUBE_CACHE_MAX_MB:-102400}
+  YOUTUBE_CACHE_LOW_WATER_PERCENT: ${YOUTUBE_CACHE_LOW_WATER_PERCENT:-90}
+  YOUTUBE_CACHE_MIN_FREE_MB: ${YOUTUBE_CACHE_MIN_FREE_MB:-15360}
+  YOUTUBE_CACHE_MIN_AGE_SECONDS: ${YOUTUBE_CACHE_MIN_AGE_SECONDS:-3600}
+  YOUTUBE_CACHE_SIGNED_URL_TTL_SECONDS: ${YOUTUBE_CACHE_SIGNED_URL_TTL_SECONDS:-21600}
+
+x-local-app-build: &local-app-build
+  context: ../..
+  dockerfile: infra/docker/php/local.Dockerfile
+
+x-local-app-image: &local-app-image karaoke-site-app:local
+
+x-local-app-depends: &local-app-depends
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-karaoke_local}
+      POSTGRES_USER: ${DB_USERNAME:-karaoke}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - site-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - site-internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  local-app:
+    image: *local-app-image
+    build: *local-app-build
+    restart: unless-stopped
+    environment: *site-env
+    volumes:
+      - local_media_cache:/var/www/html/storage/app/youtube-cache
+    networks:
+      - site-internal
+      - site-edge
+    depends_on: *local-app-depends
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  local-nginx:
+    image: karaoke-site-web:local
+    build:
+      context: ../..
+      dockerfile: deploy/local/web.Dockerfile
+      args:
+        VITE_LOCAL_API_URL: ""
+        VITE_LOCAL_WS_URL: ${SITE_WS_SCHEME:-ws}://${SITE_HOST:-localhost}:${SITE_PORT:-8080}
+        VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+    restart: unless-stopped
+    ports:
+      - "${SITE_PORT:-8080}:80"
+    networks:
+      - site-edge
+    depends_on:
+      local-app:
+        condition: service_healthy
+
+  local-queue:
+    image: *local-app-image
+    build: *local-app-build
+    restart: unless-stopped
+    command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+    environment: *site-env
+    networks:
+      - site-internal
+      - site-edge
+    depends_on: *local-app-depends
+
+  local-scheduler:
+    image: *local-app-image
+    build: *local-app-build
+    restart: unless-stopped
+    command: php artisan schedule:work
+    environment: *site-env
+    volumes:
+      - local_media_cache:/var/www/html/storage/app/youtube-cache
+    networks:
+      - site-internal
+      - site-edge
+    depends_on: *local-app-depends
+
+  local-reverb:
+    image: *local-app-image
+    build: *local-app-build
+    restart: unless-stopped
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    environment: *site-env
+    networks:
+      - site-internal
+      - site-edge
+    depends_on: *local-app-depends
+
+  youtube-search:
+    image: karaoke-site-youtube-search:local
+    build:
+      context: ../..
+      dockerfile: infra/docker/youtube-sidecar/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      YOUTUBE_PLAYABILITY_TIMEOUT_MS: ${YOUTUBE_PLAYABILITY_TIMEOUT_MS:-2500}
+    networks:
+      - site-edge
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+networks:
+  site-internal:
+    internal: true
+  site-edge: {}
+
+volumes:
+  postgres_data:
+  redis_data:
+  local_media_cache:

@@ -1,0 +1,69 @@
+{
+  "name": "karaoke-room-electron",
+  "productName": "Karaoke Room",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Room Client Electron (kiosk) — Karaoke KiosK",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "dev": "npm run build && electron .",
+    "clean": "node scripts/clean.mjs",
+    "build": "node scripts/clean.mjs dist && npm run build:main && npm run build:preload && npm run build:renderer",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build:preload": "esbuild preload/index.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --outfile=dist/preload/index.js",
+    "build:renderer": "vite build",
+    "start": "electron .",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.preload.json --noEmit && tsc -p tsconfig.renderer.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "dist:linux": "npm run build && node scripts/clean.mjs release && electron-builder --linux AppImage --publish never && node scripts/clean.mjs release/linux-unpacked release/builder-debug.yml release/builder-effective-config.yaml",
+    "dist:win": "npm run build && node scripts/clean.mjs release && electron-builder --win portable --x64 --publish never && node scripts/clean.mjs release/win-unpacked release/builder-debug.yml release/builder-effective-config.yaml"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^27.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "id.karaoke.room",
+    "productName": "Karaoke Room",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo",
+      "executableName": "karaoke-room",
+      "artifactName": "karaoke-room-${version}.AppImage"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "karaoke-room-${version}-portable.exe"
+    }
+  }
+}

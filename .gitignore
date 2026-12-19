@@ -1,0 +1,38 @@
+# Environment files (keep examples)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+
+# PHP / Laravel
+vendor/
+cloud/vendor/
+local-server/vendor/
+*.log
+.phpunit.result.cache
+.phpunit.cache/
+storage/pail/
+
+# Node / frontend / electron
+node_modules/
+frontend/**/node_modules/
+electron/node_modules/
+frontend/**/dist/
+electron/dist/
+electron/release/
+npm-debug.log*
+vite.config.*.timestamp-*
+
+# Build/package artifacts
+*.AppImage
+*.deb
+*.tar.gz
+*.zip
+linux-unpacked/
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

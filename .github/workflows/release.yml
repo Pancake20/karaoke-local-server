@@ -1,0 +1,100 @@
+name: Release Room Client
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Room Client (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+            dist_script: dist:linux
+            artifact_name: room-client-linux
+            artifact_path: electron/release/karaoke-room-*.AppImage
+          - platform: windows
+            os: windows-latest
+            dist_script: dist:win
+            artifact_name: room-client-windows
+            artifact_path: electron/release/karaoke-room-*-portable.exe
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
+
+      - name: Install dependencies
+        working-directory: electron
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: electron
+        run: npm run typecheck
+
+      - name: Test
+        working-directory: electron
+        run: npm test
+
+      - name: Build and package
+        working-directory: electron
+        run: npm run ${{ matrix.dist_script }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.artifact_path }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: room-client-linux
+          path: artifacts
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: room-client-windows
+          path: artifacts
+
+      - name: List artifacts
+        run: ls -l artifacts
+
+      - name: Create release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          chmod +x artifacts/*.AppImage
+          gh release create "$TAG" \
+            artifacts/*.AppImage \
+            artifacts/*.exe \
+            --title "Karaoke Room Client $TAG" \
+            --notes "Rilis Room Client $TAG. Aset: Windows x64 portable \`.exe\` (tanpa installer, tanpa code signing — SmartScreen dapat menampilkan \"Unknown publisher\") dan Linux \`.AppImage\`. Source code (zip) tersedia otomatis di bagian Assets GitHub Release ini." \
+            --verify-tag
