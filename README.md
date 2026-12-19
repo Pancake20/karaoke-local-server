@@ -21,9 +21,17 @@ repo ini.
 
 ## Prasyarat Site
 
-- **Host site:** Linux (disarankan Ubuntu/Debian), Docker Engine + plugin
-  `docker compose` v2.20+, minimal 4 core / 8 GB RAM. Tidak perlu port masuk (inbound)
-  dari internet.
+- **Host site:** Linux (disarankan Ubuntu/Debian atau Arch/CachyOS), minimal 4 core /
+  8 GB RAM, ruang disk cukup (cache video default 100 GB). Tidak perlu port masuk
+  (inbound) dari internet.
+- **Alat yang harus dipasang sebelum `install.sh`:** Docker Engine + plugin
+  `docker compose` v2.20+ (daemon aktif; akun bisa `docker info` tanpa sudo, mis.
+  anggota grup `docker`), `iproute2` (`ip`), `bash` 4+, `git`, `curl` (opsional),
+  `sudo` + `iptables` untuk aturan firewall (`ufw`/`firewalld` opsional — dipakai bila
+  terpasang & aktif), serta `unzip`/`tar` bila memakai Source code zip. PHP, Node,
+  Composer, dan database tidak perlu di host karena seluruh stack berjalan di container.
+  Perintah pemasangan per distro dan verifikasinya ada di
+  [`docs/karaoke-saas/SITE_INSTALL.md` §1 Prasyarat](docs/karaoke-saas/SITE_INSTALL.md#1-prasyarat).
 - **Nilai dari Superadmin Cloud:** `SITE_HOST`, `CLOUD_API_URL`, `SITE_CODE`,
   `SITE_API_TOKEN`, `LICENSE_PUBLIC_KEY`.
 - **Room Client:** diunduh dari halaman [Releases](https://github.com/Pancake20/karaoke-local-server/releases).
@@ -39,6 +47,13 @@ cp deploy/local/.env.site.example deploy/local/.env
 
 ./deploy/local/install.sh
 ```
+
+Terminal **fish**: langkah clone/cp/cd sama, dan `./deploy/local/install.sh` tetap bisa
+dipanggil langsung dari fish (skrip bash dengan shebang, file executable) atau
+`bash deploy/local/install.sh`. Untuk mode non-interaktif, fish tidak mendukung
+`VAR=nilai perintah` — gunakan `env VAR=nilai ... ./deploy/local/install.sh
+--non-interactive` atau `set -gx VAR nilai`; contoh lengkapnya ada di
+[`docs/karaoke-saas/SITE_INSTALL.md` §1](docs/karaoke-saas/SITE_INSTALL.md#1-prasyarat).
 
 Skrip memeriksa Docker/Compose, mendeteksi **IP LAN host + CIDR subnet** dari
 interface default, membuat secret acak di `deploy/local/.env` (izin `600`), build

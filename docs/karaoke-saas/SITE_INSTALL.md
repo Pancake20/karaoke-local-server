@@ -7,8 +7,10 @@ milik pemilik untuk lisensi dan sinkronisasi.
 
 ## 1. Prasyarat
 
-- **Host site:** Linux (disarankan Ubuntu/Debian), Docker Engine + plugin `docker compose`
-  v2.20+, minimal 4 core / 8 GB RAM, ruang disk cukup (cache video default 100 GB).
+- **Host site:** Linux (disarankan Ubuntu/Debian atau Arch/CachyOS), Docker Engine +
+  plugin `docker compose` v2.20+, minimal 4 core / 8 GB RAM, ruang disk cukup (cache
+  video default 100 GB). Detail requirement host (wajib vs opsional), perintah pasang
+  per distro, dan cara menjalankan `install.sh` dari fish ada di subbagian di bawah.
 - **Internet di host:** dibutuhkan saat build/pull image (Docker Hub, npm registry,
   Packagist, unduhan yt-dlp) dan saat runtime untuk `license:refresh`, `cloud:sync`,
   serta YouTube. Tidak perlu port masuk (inbound) dari internet.
@@ -31,6 +33,201 @@ milik pemilik untuk lisensi dan sinkronisasi.
   `karaoke-room-<versi>.AppImage` untuk Linux dan `karaoke-room-<versi>-portable.exe`
   untuk Windows x64 (portable, tanpa installer). Tidak ada code signing: Windows
   SmartScreen dapat menampilkan peringatan "Unknown publisher".
+
+### Requirement host: wajib vs opsional
+
+| Alat / paket | Wajib? | Fungsi di installer | Verifikasi |
+| --- | --- | --- | --- |
+| Docker Engine (`docker`) | Wajib | Menjalankan daemon + CLI untuk seluruh stack `deploy/local/docker-compose.yml` | `docker --version` |
+| Plugin `docker compose` v2.20+ | Wajib | `docker compose up -d --build`, cek health, exec/migrasi; `install.sh` menolak versi < v2.20 | `docker compose version` |
+| Akses daemon Docker | Wajib | `install.sh` menjalankan `docker info`; akun harus bisa mengakses daemon tanpa sudo (mis. anggota grup `docker`) atau installer dijalankan sebagai root | `docker info >/dev/null && echo OK`; `id -nG` (atau `groups`) memuat `docker` |
+| `ip` (paket `iproute2`) | Wajib (kecuali di-override manual) | Auto-deteksi `SITE_BIND_IP` dan `SITE_LAN_CIDR` dari interface/route default; bisa di-override lewat `--bind-ip`/`--lan-cidr` atau env `SITE_BIND_IP`/`SITE_LAN_CIDR` | `ip -4 route show default` |
+| `bash` 4+ | Wajib | `install.sh` dan `firewall.sh` ber-shebang `#!/usr/bin/env bash` serta memakai `declare -A`, array, `[[ ]]` | `bash --version` |
+| Utilitas standar (`coreutils`, `base64`, `od`, `tr`, `sed`, `grep`) | Wajib (umumnya sudah ada) | Membuat secret acak, menulis `.env` (izin `600`), parsing health/migrasi | `base64 --version && od --version && tr --version` |
+| `curl` (host) | Opsional (disarankan) | Health check HTTP host ke `/api/local/health`; bila tidak ada, fallback ke `curl` di dalam container `local-app` | `curl --version` |
+| `sudo` | Opsional (wajib bila non-root dan ingin firewall otomatis) | Menjalankan `firewall.sh` (ufw/firewalld/`DOCKER-USER`); pada `--non-interactive` tanpa sudo NOPASSWD firewall dilewati dengan peringatan + perintah manual; `--no-firewall` melewati seluruh langkah firewall | `sudo --version` |
+| `iptables` | Opsional (disarankan; umumnya ikut terpasang bersama Docker) | Memasang chain `KARAOKE-SITE` di `DOCKER-USER` (allow `SITE_LAN_CIDR` ke port situs, DROP sumber lain); tanpa ini port tidak terlindungi lapisan `DOCKER-USER` | `iptables --version`; `sudo iptables -L DOCKER-USER -n` |
+| `ufw` dan/atau `firewalld` | Opsional | Dikonfigurasi hanya bila terpasang dan aktif; firewall tidak diaktifkan/dimatikan paksa, aturan SSH tidak disentuh | `sudo ufw status`; `firewall-cmd --state` |
+| `git` | Wajib bila clone dari GitHub | `git clone` repo dan update versi | `git --version` |
+| `unzip` / `tar` | Opsional | Mengekstrak arsip Source code (zip/tar) dari halaman Release bila tidak memakai git | `unzip -v`; `tar --version` |
+
+**Tidak perlu di host:** PHP, Composer, Node.js/npm, PostgreSQL, Redis, nginx, Reverb,
+maupun queue worker — semuanya berjalan di dalam container yang di-build/dijalankan
+`install.sh`. Host hanya butuh Docker + Compose dan utilitas Linux standar di atas
+(rangkaian lengkap pengecekan):
+
+```bash
+docker --version
+docker compose version      # harus v2.20 atau lebih baru
+docker info >/dev/null && echo "daemon OK tanpa sudo"
+id -nG                      # atau: groups — harus memuat docker
+ip -4 route show default
+curl --version
+bash --version
+```
+
+### Pasang dependensi di Ubuntu/Debian
+
+Ubuntu 22.04 (jammy) dan 24.04 (noble) menyediakan Docker Engine (`docker.io`) dan
+Compose v2 (`docker-compose-v2`) di repo distro (universe); versi paket
+`docker-compose-v2` di `jammy-updates` (2.40.3) dan `noble` (2.24.6) sudah ≥ v2.20.
+Paket `docker-buildx` menyediakan builder BuildKit untuk `docker compose build`.
+Debian 13 (trixie) menyediakan `docker.io`, `docker-compose` v2 (2.26.1, memasang
+plugin `/usr/libexec/docker/cli-plugins/docker-compose`), dan `docker-buildx`; sedangkan
+Debian 12 (bookworm) masih Compose v1 (1.29.2) sehingga gunakan repo resmi Docker.
+
+```bash
+# Ubuntu 22.04/24.04
+sudo apt update
+sudo apt install -y docker.io docker-compose-v2 docker-buildx \
+  iproute2 curl sudo iptables ca-certificates git unzip
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+```
+
+```bash
+# Debian 13 (trixie)
+sudo apt update
+sudo apt install -y docker.io docker-compose docker-buildx \
+  iproute2 curl sudo iptables ca-certificates git unzip
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+```
+
+Keluar lalu login ulang (sesi desktop/SSH) agar keanggotaan grup `docker` berlaku; untuk
+sementara di terminal saat ini bisa juga `newgrp docker`. Setelah itu verifikasi dengan
+blok perintah pada subbagian sebelumnya (`docker compose version` harus ≥ v2.20,
+`docker info` tanpa sudo harus berhasil, `id -nG` memuat `docker`).
+
+**Bila paket distro lebih lama/tidak tersedia** (mis. Debian 12 bookworm, atau ingin
+Docker CE resmi terbaru), gunakan repo resmi Docker. Hapus dulu paket distro yang
+bentrok, lalu pasang `docker-ce`, `docker-ce-cli`, `containerd.io`,
+`docker-buildx-plugin`, dan `docker-compose-plugin`:
+
+```bash
+sudo apt remove $(dpkg --get-selections docker.io docker-compose docker-compose-v2 \
+  docker-doc docker-buildx podman-docker containerd runc | cut -f1)
+
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin \
+  docker-compose-plugin iproute2 curl sudo iptables ca-certificates git unzip
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+```
+
+Untuk Ubuntu, ganti `https://download.docker.com/linux/debian` menjadi
+`https://download.docker.com/linux/ubuntu` dan `$VERSION_CODENAME` menjadi
+`${UBUNTU_CODENAME:-$VERSION_CODENAME}`. Rujukan resmi:
+[Ubuntu](https://docs.docker.com/engine/install/ubuntu/) ·
+[Debian](https://docs.docker.com/engine/install/debian/) ·
+[Post-install Linux](https://docs.docker.com/engine/install/linux-postinstall/).
+
+Catatan firewall: `ufw`/`firewalld` opsional (`sudo apt install -y ufw` atau
+`firewalld` hanya bila ingin dikonfigurasi installer); `firewall.sh` hanya mengatur
+firewall yang terpasang dan aktif, dan selalu mencoba memasang lapisan `DOCKER-USER`
+lewat `iptables`. Bila bukan root dan ingin aturan firewall otomatis, `sudo` harus
+tersedia (interaktif boleh meminta password; `--non-interactive` tanpa sudo NOPASSWD
+melewati firewall dengan peringatan + perintah manual; `--no-firewall` melewati semua;
+lihat §3a).
+
+### Pasang dependensi di Arch/CachyOS
+
+CachyOS berbasis Arch dan memakai `pacman` dengan repo Arch `core`/`extra` tetap aktif,
+jadi perintah berikut berlaku untuk Arch Linux maupun CachyOS. Paket tersedia di repo
+resmi: `docker`, `docker-compose` (memasang plugin
+`/usr/lib/docker/cli-plugins/docker-compose`), `docker-buildx`, `git`, `unzip`, `ufw`,
+dan `firewalld` di `extra`; `iproute2`, `curl`, `sudo`, `iptables`, `bash`, `coreutils`,
+dan `tar` di `core`.
+
+```bash
+sudo pacman -Syu
+sudo pacman -S --needed docker docker-compose docker-buildx \
+  iproute2 curl sudo iptables ca-certificates git unzip
+sudo systemctl enable --now docker.service
+sudo usermod -aG docker "$USER"
+```
+
+Keluar lalu login ulang (atau `newgrp docker`) agar grup `docker` berlaku; bila perlu
+`sudo systemctl restart docker.service`. Grup `docker` dibuat oleh paket `docker`; bila
+belum ada, jalankan `sudo groupadd docker` sebelum `usermod`. Verifikasi dengan blok
+perintah pada subbagian "Requirement host" (`docker compose version` harus ≥ v2.20,
+`docker info` tanpa sudo harus berhasil).
+
+Catatan: di Arch/CachyOS paket `docker` bergantung pada `nftables` (bukan `iptables`),
+jadi `iptables` perlu dipasang eksplisit seperti di atas agar lapisan `DOCKER-USER`
+dapat dipasang. `ufw`/`firewalld` opsional (`sudo pacman -S --needed ufw firewalld`),
+hanya dikonfigurasi bila terpasang dan aktif.
+
+### Menjalankan `install.sh` di fish
+
+`deploy/local/install.sh` adalah skrip bash (`#!/usr/bin/env bash`, executable bila
+repo di-clone dengan git). Fish tidak menafsirkan isinya: kernel menjalankan bash lewat
+shebang, jadi di fish cukup panggil langsung (langkah clone/cp/cd sama), atau eksplisit
+lewat `bash deploy/local/install.sh`. Jangan memakai `sh deploy/local/install.sh`:
+di Ubuntu/Debian `sh` adalah `dash` yang tidak mendukung fitur bash di skrip
+(`declare -A`, array, `[[ ]]`).
+
+```fish
+git clone https://github.com/Pancake20/karaoke-local-server.git karaoke-site
+cd karaoke-site
+
+cp deploy/local/.env.site.example deploy/local/.env
+# isi 5 nilai wajib di deploy/local/.env (SITE_HOST, CLOUD_API_URL, SITE_CODE,
+# SITE_API_TOKEN, LICENSE_PUBLIC_KEY)
+
+./deploy/local/install.sh
+# atau eksplisit:
+bash deploy/local/install.sh
+```
+
+Bila bit executable hilang (mis. setelah ekstrak Source code zip), jalankan
+`chmod +x deploy/local/install.sh deploy/local/firewall.sh` atau pakai
+`bash deploy/local/install.sh`.
+
+Mode non-interaktif di fish: fish **tidak** mendukung penulisan `VAR=nilai perintah`.
+Gunakan `env` atau `set -gx`:
+
+```fish
+env SITE_HOST=192.168.1.10 \
+    CLOUD_API_URL=https://cloud.example.id \
+    SITE_CODE=karaoke-harmoni \
+    SITE_API_TOKEN=sk_site_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
+    LICENSE_PUBLIC_KEY='<kunci-publik-base64-atau-hex>' \
+    OWNER_EMAIL=owner@example.id \
+    OWNER_PASSWORD='ganti-dengan-password-kuat' \
+    ./deploy/local/install.sh --non-interactive
+```
+
+```fish
+set -gx SITE_HOST 192.168.1.10
+set -gx CLOUD_API_URL https://cloud.example.id
+set -gx SITE_CODE karaoke-harmoni
+set -gx SITE_API_TOKEN sk_site_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+set -gx LICENSE_PUBLIC_KEY '<kunci-publik-base64-atau-hex>'
+set -gx OWNER_EMAIL owner@example.id
+set -gx OWNER_PASSWORD 'ganti-dengan-password-kuat'
+./deploy/local/install.sh --non-interactive
+```
+
+`sudo` di dalam skrip (dipanggil untuk `firewall.sh`) tetap berjalan normal dari fish:
+pada terminal interaktif `sudo` meminta password seperti biasa. Pada `--non-interactive`
+tanpa sudo NOPASSWD, langkah firewall dilewati dengan peringatan dan perintah manual
+yang dicetak (§3a dan §8).
 
 ## 2. Nilai yang Disiapkan dari Cloud (Superadmin)
 
