@@ -1,4 +1,4 @@
-# Tablet Webapp Redesign — Spotify-like Media Player
+# Tablet Webapp Redesign - Spotify-like Media Player
 
 **Date:** 2026-12-18 · **Event:** owner item 81, updated by item 86 · **API:** `docs/API_CONTRACT.md` v1.3.0
 **Scope:** `frontend/apps/tablet`, `frontend/packages/ui` (tablet styles), shared
@@ -253,3 +253,12 @@ types/client, and the additive Local Server catalog endpoint.
   query params; pagination/default `per_page`/`has_more`; search by title;
   sort `recent` vs `plays`; only valid cache files (missing file / size
   mismatch excluded); metadata join (title, channel, room, duration, codec).
+
+## 8. Retheme Dashboard Operasional Modern (2026-12-19, event 95)
+
+Retheme event 95 hanya mengubah kulit. Layout pada §3 tidak berubah: grid
+`sidebar/main/player`, sidebar 240px, top bar 64px, timer notch di tengah, player bar
+bawah, dan panel antrean overlay tetap sama. Perubahan hanya warna dan bentuk: sidebar
+putih dengan garis kanan, tab aktif navy, kartu katalog putih di atas `--kk-bg`, player
+bar putih dengan garis atas, notch pill putih dengan garis dan bayangan, serta badge
+pill. Semua `data-testid`, aria, dan perilaku di dokumen ini tetap berlaku.
