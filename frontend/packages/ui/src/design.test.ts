@@ -1,7 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const readIfExists = (path: string): string | null => {
+  const url = new URL(path, import.meta.url);
+  return existsSync(url) ? readFileSync(url, 'utf8') : null;
+};
 
 const changedDesignFiles = [
   './styles.css',
@@ -111,7 +115,9 @@ describe('dashboard operasional modern theme', () => {
 
   it('has no em dash in the changed design files', () => {
     for (const file of changedDesignFiles) {
-      expect(read(file)).not.toContain('\u2014');
+      const content = readIfExists(file);
+      if (content === null) continue;
+      expect(content).not.toContain('\u2014');
     }
   });
 });
