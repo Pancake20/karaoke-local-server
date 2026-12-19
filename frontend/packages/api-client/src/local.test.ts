@@ -97,6 +97,66 @@ describe('LocalClient auth and pairing', () => {
   });
 });
 
+describe('LocalClient waitress calls', () => {
+  const call = {
+    id: 'wc1',
+    room_id: 'r1',
+    room_name: 'Ruang 1',
+    session_id: 's1',
+    device_id: 'd1',
+    status: 'pending',
+    requested_at: '2026-12-19T10:00:00+07:00',
+    resolved_at: null,
+    resolved_by_user_id: null,
+    resolved_by_name: null,
+    resolution: null,
+  };
+
+  it('calls the waitress with the tablet device token and reports idempotency', async () => {
+    const { fetchImpl, calls } = captureFetch([
+      { status: 201, body: { ...call, already_pending: false } },
+      { status: 200, body: { ...call, already_pending: true } },
+    ]);
+    const client = new LocalClient({ baseUrl: 'http://localhost:8080', fetchImpl, token: 'dev_token' });
+
+    const created = await client.callWaitress();
+    const existing = await client.callWaitress();
+
+    expect(calls.map((entry) => `${entry.method} ${entry.url}`)).toEqual([
+      'POST http://localhost:8080/api/local/room/waitress-calls',
+      'POST http://localhost:8080/api/local/room/waitress-calls',
+    ]);
+    expect(created.already_pending).toBe(false);
+    expect(existing.already_pending).toBe(true);
+    for (const entry of calls) {
+      expect(entry.headers.Authorization).toBe('Bearer dev_token');
+    }
+  });
+
+  it('lists calls by status and resolves by id', async () => {
+    const { fetchImpl, calls } = captureFetch([
+      { body: [call] },
+      { body: [] },
+      { body: [call] },
+      { body: { ...call, status: 'resolved', resolution: 'resolved_by_staff' } },
+    ]);
+    const client = new LocalClient({ baseUrl: 'http://localhost:8080', fetchImpl, token: 'tok' });
+
+    await client.listWaitressCalls();
+    await client.listWaitressCalls('resolved');
+    await client.listWaitressCalls('all');
+    const resolved = await client.resolveWaitressCall('wc/1');
+
+    expect(calls.map((entry) => `${entry.method} ${entry.url}`)).toEqual([
+      'GET http://localhost:8080/api/local/waitress-calls',
+      'GET http://localhost:8080/api/local/waitress-calls?status=resolved',
+      'GET http://localhost:8080/api/local/waitress-calls?status=all',
+      'POST http://localhost:8080/api/local/waitress-calls/wc%2F1/resolve',
+    ]);
+    expect(resolved.resolution).toBe('resolved_by_staff');
+  });
+});
+
 describe('LocalClient rooms, devices and branding', () => {
   it('covers room, room type and device management endpoints', async () => {
     const { fetchImpl, calls } = captureFetch();

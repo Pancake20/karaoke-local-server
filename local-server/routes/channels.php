@@ -23,3 +23,7 @@ Broadcast::channel('room.{roomId}', function (User|Device $actor, string $roomId
 Broadcast::channel('site.monitoring', function (User|Device $actor) {
     return $actor instanceof User && $actor->is_active;
 });
+
+Broadcast::channel('site.waitress', function (User|Device $actor) {
+    return $actor instanceof User && $actor->is_active;
+});

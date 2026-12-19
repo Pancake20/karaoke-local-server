@@ -19,6 +19,7 @@ export {
   SubscriptionIcon,
   TelemetryIcon,
   VolumeIcon,
+  WaitressIcon,
 } from './KaraokeIcons';
 export * from './Button';
 export * from './Card';

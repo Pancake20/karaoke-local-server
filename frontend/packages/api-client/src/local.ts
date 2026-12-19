@@ -35,6 +35,9 @@ import type {
   SessionStartInput,
   SessionStartResponse,
   Transaction,
+  WaitressCall,
+  WaitressCallResponse,
+  WaitressCallStatus,
   YouTubeSearchResult,
 } from '@karaoke/shared';
 import { HttpClient } from './http';
@@ -261,6 +264,10 @@ export class LocalClient {
     return this.request<void>('/room/playback/state', { method: 'POST', body: report });
   }
 
+  callWaitress(): Promise<WaitressCallResponse> {
+    return this.request<WaitressCallResponse>('/room/waitress-calls', { method: 'POST' });
+  }
+
   broadcastingAuth(input: ChannelAuthInput, token?: string | null): Promise<{ auth: string }> {
     return this.http.request<{ auth: string }>({
       method: 'POST',
@@ -304,6 +311,18 @@ export class LocalClient {
       method: 'POST',
       body: input,
       headers: idempotencyHeaders(options.idempotencyKey),
+    });
+  }
+
+  /* ---------------------------- Waitress calls -------------------------- */
+
+  listWaitressCalls(status?: WaitressCallStatus | 'all'): Promise<WaitressCall[]> {
+    return this.request<WaitressCall[]>('/waitress-calls', { query: { status } });
+  }
+
+  resolveWaitressCall(id: string): Promise<WaitressCall> {
+    return this.request<WaitressCall>(`/waitress-calls/${encodeURIComponent(id)}/resolve`, {
+      method: 'POST',
     });
   }
 

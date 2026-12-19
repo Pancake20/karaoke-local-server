@@ -27,6 +27,7 @@ import {
   LoadingState,
   QueueIcon,
   SearchIcon,
+  WaitressIcon,
   useInterval,
   useToast,
 } from '@karaoke/ui';
@@ -87,6 +88,9 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
   const [loadError, setLoadError] = useState<unknown>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [unpairOpen, setUnpairOpen] = useState(false);
+  const [waitressOpen, setWaitressOpen] = useState(false);
+  const [waitressBusy, setWaitressBusy] = useState(false);
+  const [waitressError, setWaitressError] = useState<string | null>(null);
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
   const searchInputId = useId();
   const searchErrorId = `${searchInputId}-error`;
@@ -294,6 +298,30 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
     [runControl, toast],
   );
 
+  const openWaitressDialog = useCallback(() => {
+    if (!session || locked) return;
+    setWaitressError(null);
+    setWaitressOpen(true);
+  }, [session, locked]);
+
+  const handleCallWaitress = useCallback(async () => {
+    if (waitressBusy) return;
+    setWaitressBusy(true);
+    setWaitressError(null);
+    try {
+      const call = await api.callWaitress();
+      setWaitressOpen(false);
+      toast.notify(
+        call.already_pending ? 'Waitress sudah dipanggil.' : 'Waitress dipanggil.',
+        call.already_pending ? 'info' : 'success',
+      );
+    } catch (caught) {
+      if (!handleAuthFailure(caught)) setWaitressError(errorMessage(caught));
+    } finally {
+      setWaitressBusy(false);
+    }
+  }, [waitressBusy, toast, handleAuthFailure]);
+
   const handleReconnect = useCallback(() => {
     setRealtimeStatus('connecting');
     setRealtimeKey((key) => key + 1);
@@ -373,6 +401,21 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
             </button>
           ))}
         </nav>
+
+        {session ? (
+          <Button
+            variant="secondary"
+            className="kk-waitress-btn kk-tablet-waitress kk-touch-btn"
+            onClick={openWaitressDialog}
+            disabled={locked}
+            title={
+              locked ? 'Tablet dikunci oleh kasir.' : 'Panggil waitress ke ruangan ini.'
+            }
+          >
+            <WaitressIcon />
+            <span>Panggil Waitress</span>
+          </Button>
+        ) : null}
 
         <div className="kk-tablet-session-brief">
           <p className="kk-tablet-brief-label">Sesi</p>
@@ -614,6 +657,31 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
           onUnpair();
         }}
         onCancel={() => setUnpairOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={waitressOpen}
+        title="Panggil Waitress?"
+        message={
+          <div className="kk-stack">
+            <p>
+              Panggil waitress ke Room <strong>{roomName}</strong>?
+            </p>
+            {waitressError ? (
+              <Alert tone="danger" title="Gagal memanggil waitress">
+                {waitressError}
+              </Alert>
+            ) : null}
+          </div>
+        }
+        confirmLabel="Panggil"
+        cancelLabel="Batal"
+        tone="primary"
+        loading={waitressBusy}
+        onConfirm={() => void handleCallWaitress()}
+        onCancel={() => {
+          if (!waitressBusy) setWaitressOpen(false);
+        }}
       />
     </div>
   );

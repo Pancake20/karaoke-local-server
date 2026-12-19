@@ -9,6 +9,7 @@ use App\Models\QueueItem;
 use App\Models\Room;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\WaitressCall;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -253,9 +254,10 @@ class SessionService
     public function end(User $cashier, KaraokeSession $session, array $data, ?string $idempotencyKey = null): array
     {
         $idempotencyKey = $this->normalizeIdempotencyKey($idempotencyKey);
+        $resolvedWaitressCalls = [];
 
         try {
-            $result = DB::transaction(function () use ($session, $cashier, $data, $idempotencyKey) {
+            $result = DB::transaction(function () use ($session, $cashier, $data, $idempotencyKey, &$resolvedWaitressCalls) {
                 $fresh = KaraokeSession::query()->lockForUpdate()->find($session->id);
 
                 if ($idempotencyKey !== null) {
@@ -336,6 +338,8 @@ class SessionService
                     'prepaid' => $prepaid,
                 ], $cashier);
 
+                $resolvedWaitressCalls = $this->resolvePendingWaitressCalls($fresh, $now);
+
                 return ['session' => $fresh, 'transaction' => $transaction];
             });
         } catch (UniqueConstraintViolationException $e) {
@@ -359,6 +363,10 @@ class SessionService
         if ($room) {
             Realtime::roomState($room, 'session.ended');
             Realtime::siteMonitoring($room, 'session.ended');
+        }
+
+        foreach ($resolvedWaitressCalls as $waitressCall) {
+            Realtime::waitressCall($waitressCall, 'resolved');
         }
 
         if ($result['transaction'] instanceof Transaction) {
@@ -500,8 +508,9 @@ class SessionService
     {
         $ended = false;
         $room = null;
+        $resolvedWaitressCalls = [];
 
-        DB::transaction(function () use ($session, &$ended, &$room) {
+        DB::transaction(function () use ($session, &$ended, &$room, &$resolvedWaitressCalls) {
             $fresh = KaraokeSession::query()->lockForUpdate()->find($session->id);
 
             if (! $fresh || ! $fresh->isActive() || $fresh->scheduled_end_at->gte(now())) {
@@ -548,6 +557,8 @@ class SessionService
                 'prepaid' => $prepaid,
             ]);
 
+            $resolvedWaitressCalls = $this->resolvePendingWaitressCalls($fresh, $endedAt);
+
             $ended = true;
         });
 
@@ -560,7 +571,44 @@ class SessionService
             Realtime::siteMonitoring($room, 'session.auto_ended');
         }
 
+        foreach ($resolvedWaitressCalls as $waitressCall) {
+            Realtime::waitressCall($waitressCall, 'resolved');
+        }
+
         return true;
+    }
+
+    /**
+     * Resolve pending waitress calls for the room inside the session-end
+     * transaction; callers broadcast them after commit.
+     *
+     * @return list<WaitressCall>
+     */
+    private function resolvePendingWaitressCalls(KaraokeSession $session, \DateTimeInterface $resolvedAt): array
+    {
+        $calls = WaitressCall::query()
+            ->where('room_id', $session->room_id)
+            ->where('status', WaitressCall::STATUS_PENDING)
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($calls as $call) {
+            $call->update([
+                'status' => WaitressCall::STATUS_RESOLVED,
+                'resolved_at' => $resolvedAt,
+                'resolved_by_user_id' => null,
+                'resolution' => WaitressCall::RESOLUTION_SESSION_ENDED,
+            ]);
+
+            $this->audit->log('waitress.resolved', [
+                'waitress_call_id' => $call->id,
+                'room_id' => $call->room_id,
+                'session_id' => $call->karaoke_session_id,
+                'resolution' => WaitressCall::RESOLUTION_SESSION_ENDED,
+            ]);
+        }
+
+        return $calls->all();
     }
 
     /**

@@ -68,6 +68,11 @@ class Room extends BaseModel
         return $this->hasMany(Transaction::class);
     }
 
+    public function waitressCalls(): HasMany
+    {
+        return $this->hasMany(WaitressCall::class);
+    }
+
     public function hasActiveSession(): bool
     {
         return $this->sessions()->where('status', KaraokeSession::STATUS_ACTIVE)->exists();

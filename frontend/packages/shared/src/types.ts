@@ -447,6 +447,33 @@ export interface RoomState {
   server_time: IsoDateString;
 }
 
+export type WaitressCallStatus = 'pending' | 'resolved';
+
+export interface WaitressCall {
+  id: Uuid;
+  room_id: Uuid;
+  room_name: string;
+  session_id: Uuid;
+  device_id: Uuid | null;
+  status: WaitressCallStatus;
+  requested_at: IsoDateString;
+  resolved_at: IsoDateString | null;
+  resolved_by_user_id: Uuid | null;
+  resolved_by_name: string | null;
+  resolution: string | null;
+}
+
+export interface WaitressCallResponse extends WaitressCall {
+  already_pending: boolean;
+}
+
+export interface WaitressCallEvent {
+  action: 'called' | 'resolved' | (string & {});
+  call: WaitressCall;
+  room: { id: Uuid; name: string };
+  server_time: IsoDateString;
+}
+
 export interface YouTubeSearchResult {
   video_id: string;
   title: string;

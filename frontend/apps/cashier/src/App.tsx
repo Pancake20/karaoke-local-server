@@ -14,6 +14,7 @@ import {
 } from '@karaoke/ui';
 import type { NavItem } from '@karaoke/ui';
 import { api, applySession, tokenStore } from './api';
+import { WaitressCallNotifier } from './components/WaitressCallNotifier';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { RoomsPage } from './pages/RoomsPage';
@@ -149,6 +150,7 @@ function CashierShell({ user, onLogout }: { user: LocalUser; onLogout: () => voi
       onLogout={onLogout}
       footer={<div className="kk-muted" style={{ fontSize: '0.75rem', marginTop: '0.75rem' }}>API Contract v1.0.0</div>}
     >
+      <WaitressCallNotifier role={user.role} />
       <RouteContent path={router.path} user={user} onNavigate={router.navigate} />
     </AppShell>
   );

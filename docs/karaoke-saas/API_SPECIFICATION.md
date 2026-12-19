@@ -21,3 +21,7 @@
   - `POST /api/local/room/queue`: Tambah URL YouTube ke antrean.
   - `DELETE /api/local/room/queue/{item_id}`: Hapus lagu dari antrean.
   - `POST /api/local/room/playback`: Kirim perintah (`play`, `pause`, `skip`, `volume`) yang di-broadcast via Laravel Reverb.
+- **Waitress Call (Tablet & Portal Kasir/Owner):**
+  - `POST /api/local/room/waitress-calls`: Device token tipe `tablet` (bukan `room_client`) dengan sesi aktif dan tablet tidak terkunci memanggil waitress; idempoten 200 bila panggilan `pending` sudah ada (`already_pending: true`), 201 untuk panggilan baru; satu `pending` per ruangan.
+  - `GET /api/local/waitress-calls?status=pending|resolved|all`: Owner/Kasir melihat daftar panggilan (default `pending`).
+  - `POST /api/local/waitress-calls/{id}/resolve`: Owner/Kasir menandai panggilan selesai (`resolved_by_staff`); sudah resolved → `409 operation_rejected`; broadcast `waitress.call` di channel privat `site.waitress`; auto-resolve `session_ended` saat sesi berakhir/kedaluwarsa.

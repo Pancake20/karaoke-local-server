@@ -66,6 +66,11 @@ class KaraokeSession extends BaseModel
         return $this->hasMany(Transaction::class, 'session_id')->orderBy('paid_at');
     }
 
+    public function waitressCalls(): HasMany
+    {
+        return $this->hasMany(WaitressCall::class, 'karaoke_session_id');
+    }
+
     /**
      * A session is prepaid once at least one transaction was recorded upfront
      * (billing_minutes is only set by prepaid start/extend payments).

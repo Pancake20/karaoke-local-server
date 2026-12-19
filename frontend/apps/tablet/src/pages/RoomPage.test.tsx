@@ -9,6 +9,7 @@ import type {
   RoomCatalogItem,
   RoomCatalogResponse,
   RoomState,
+  WaitressCall,
   YouTubeSearchResult,
 } from '@karaoke/shared';
 import { ToastProvider } from '@karaoke/ui';
@@ -25,6 +26,7 @@ vi.mock('../api', () => ({
     enqueueSong: vi.fn(),
     removeQueueItem: vi.fn(),
     searchYouTube: vi.fn(),
+    callWaitress: vi.fn(),
   },
   env: {
     localApiUrl: 'http://localhost:8080',
@@ -169,6 +171,23 @@ function makeActiveRoomState(nowMs: number, overrides: Partial<RoomState> = {}):
   };
 }
 
+function makeWaitressCall(overrides: Partial<WaitressCall> = {}): WaitressCall {
+  return {
+    id: 'wc1',
+    room_id: 'room-2',
+    room_name: 'Ruang 2',
+    session_id: 's1',
+    device_id: 'device-1',
+    status: 'pending',
+    requested_at: new Date().toISOString(),
+    resolved_at: null,
+    resolved_by_user_id: null,
+    resolved_by_name: null,
+    resolution: null,
+    ...overrides,
+  };
+}
+
 const deviceSession = {
   token: 'device-token',
   deviceType: 'tablet' as const,
@@ -200,6 +219,10 @@ beforeEach(() => {
   });
   vi.mocked(api.removeQueueItem).mockResolvedValue(undefined);
   vi.mocked(api.searchYouTube).mockResolvedValue([]);
+  vi.mocked(api.callWaitress).mockResolvedValue({
+    ...makeWaitressCall(),
+    already_pending: false,
+  });
   realtimeMock.create.mockImplementation((options: RealtimeOptions): RealtimeClient => ({
     start: () => options.onStatus?.('connected'),
     stop: vi.fn(),
@@ -834,5 +857,92 @@ describe('tablet RoomPage', () => {
     expect(topbar.contains(banner)).toBe(false);
     const notchWrap = document.querySelector('.kk-notch-wrap') as HTMLElement;
     expect(notchWrap.contains(banner)).toBe(false);
+  });
+
+  it('hides Panggil Waitress when there is no active session', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeRoomState(now, 0));
+
+    renderPage();
+    await waitFor(() => expect(api.getRoomState).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText('Memuat status ruangan…')).toBeNull());
+
+    expect(screen.queryByRole('button', { name: 'Panggil Waitress' })).toBeNull();
+  });
+
+  it('shows Panggil Waitress with an active session and Batal closes without calling the API', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+
+    renderPage();
+    const trigger = await screen.findByRole('button', { name: 'Panggil Waitress' });
+    expect((trigger as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Panggil waitress ke Room/)).toBeTruthy();
+    expect(within(dialog).getByText('Ruang 2')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Batal' }));
+
+    expect(screen.queryByText(/Panggil waitress ke Room/)).toBeNull();
+    expect(api.callWaitress).not.toHaveBeenCalled();
+  });
+
+  it('calls the waitress after confirming and shows success feedback', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Panggil Waitress' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Panggil' }));
+
+    await waitFor(() => expect(api.callWaitress).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Waitress dipanggil.')).toBeTruthy();
+    expect(screen.queryByText(/Panggil waitress ke Room/)).toBeNull();
+  });
+
+  it('shows already-called feedback when a pending call already exists', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+    vi.mocked(api.callWaitress).mockResolvedValue({
+      ...makeWaitressCall(),
+      already_pending: true,
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Panggil Waitress' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Panggil' }));
+
+    expect(await screen.findByText('Waitress sudah dipanggil.')).toBeTruthy();
+  });
+
+  it('shows the error inline and keeps the dialog open when calling the waitress fails', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+    vi.mocked(api.callWaitress).mockRejectedValue(new Error('Gagal memanggil waitress.'));
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Panggil Waitress' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Panggil' }));
+
+    expect(await screen.findByText('Gagal memanggil waitress.')).toBeTruthy();
+    expect(screen.getByText(/Panggil waitress ke Room/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Panggil' })).toBeTruthy();
+  });
+
+  it('disables Panggil Waitress while the tablet is locked', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(
+      makeActiveRoomState(now, { tablet_locked: true }),
+    );
+
+    renderPage();
+    const trigger = await screen.findByRole('button', { name: 'Panggil Waitress' });
+
+    expect((trigger as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(trigger);
+    expect(screen.queryByText(/Panggil waitress ke Room/)).toBeNull();
+    expect(api.callWaitress).not.toHaveBeenCalled();
   });
 });

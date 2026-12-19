@@ -12,10 +12,14 @@
    - Mini PC menjalankan Chromium dalam mode `--kiosk` tanpa akses desktop, address bar, atau shortcut keluar bagi pelanggan.
 5. **Audit Trail:**
    - Setiap aksi kritis (buka/akhiri sesi, ubah tarif, transaksi, pairing perangkat, suspend/reactivate) dicatat di `audit_logs` / `local_audit_logs`.
-
 6. **Network Exposure & Port Policy (Local Server):**
    - Local Server tidak boleh listen ke semua interface; hanya TCP `SITE_PORT` yang dipublish, terikat ke IP LAN host (`SITE_BIND_IP`). Tanpa installer, Compose memakai default `127.0.0.1`; saat installer mem-bind ke IP LAN, port tidak listen di loopback (hanya `IP_LAN:PORT`). Database, Redis, Reverb, dan sidecar tetap internal container tanpa port host.
    - Hanya perangkat di subnet LAN yang sama (`SITE_LAN_CIDR`) yang boleh mengakses HTTP/API/WebSocket port situs. Firewall host (ufw/firewalld) mengizinkan TCP `SITE_PORT` hanya dari `SITE_LAN_CIDR`; karena port Docker melewati INPUT firewall host, wajib ada lapisan `DOCKER-USER` (chain `KARAOKE-SITE`) yang meng-allow sumber LAN untuk original destination port `SITE_PORT` dan men-DROP sumber lain untuk port itu.
    - Aturan firewall dikelola idempotent (penanda `karaoke-site`, chain dibangun ulang tiap run), tidak mengubah rule lain, tidak mem-flush iptables, tidak mengaktifkan/mematikan firewall secara paksa, dan tidak menyentuh akses SSH.
    - Bind IP dan CIDR LAN ditulis di `deploy/local/.env`; override hanya lewat flag/env. Jika IP host berubah, `install.sh` dijalankan ulang agar bind + firewall mengikuti IP baru.
    - Stack dev root (`docker-compose.yml`) hanya mempublish port ke `127.0.0.1` agar tidak terbuka ke LAN.
+
+7. **Waitress Call Access & Audit (2026-12-19):**
+   - Panggilan waitress hanya dapat dibuat oleh device token bertipe `tablet` yang terikat pada ruangan dengan sesi aktif dan tidak terkunci; token `room_client` ditolak `403`.
+   - Hanya pengguna portal aktif (owner/kasir) yang dapat membaca daftar dan menyelesaikan panggilan; token perangkat ditolak `401` pada endpoint portal dan channel realtime `private-site.waitress`.
+   - Satu panggilan `pending` per ruangan ditegakkan constraint database; penyelesaian bersifat atomik (first resolution wins) dan tercatat di audit (`waitress.called`, `waitress.resolved`) beserta actor device/user, ruangan, sesi, dan panggilan.

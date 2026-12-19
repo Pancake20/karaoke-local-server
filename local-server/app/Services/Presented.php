@@ -12,6 +12,7 @@ use App\Models\SiteBranding;
 use App\Models\SiteLicenseCache;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\WaitressCall;
 use Illuminate\Support\Carbon;
 
 final class Presented
@@ -170,6 +171,26 @@ final class Presented
             'updated_at' => self::iso($state->updated_at),
             'confirmed_at' => self::iso($state->confirmed_at),
             'duration_seconds' => $durationSeconds,
+        ];
+    }
+
+    public static function waitressCall(WaitressCall $call): array
+    {
+        $room = $call->relationLoaded('room') ? $call->room : $call->room()->first();
+        $resolvedBy = $call->relationLoaded('resolvedBy') ? $call->resolvedBy : $call->resolvedBy()->first();
+
+        return [
+            'id' => $call->id,
+            'room_id' => $call->room_id,
+            'room_name' => $room?->name ?? '',
+            'session_id' => $call->karaoke_session_id,
+            'device_id' => $call->device_id,
+            'status' => $call->status,
+            'requested_at' => self::iso($call->requested_at),
+            'resolved_at' => self::iso($call->resolved_at),
+            'resolved_by_user_id' => $call->resolved_by_user_id,
+            'resolved_by_name' => $resolvedBy?->name,
+            'resolution' => $call->resolution,
         ];
     }
 

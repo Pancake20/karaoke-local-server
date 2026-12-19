@@ -150,6 +150,15 @@ export function VolumeIcon({ className }: IconProps) {
   );
 }
 
+export function WaitressIcon({ className }: IconProps) {
+  return (
+    <LineIcon className={className}>
+      <path d="M6 16h12l-1.5-2.2a5.4 5.4 0 0 1-.9-3V9a3.6 3.6 0 0 0-7.2 0v1.8a5.4 5.4 0 0 1-.9 3L6 16z" />
+      <path d="M10.2 19a2 2 0 0 0 3.6 0" />
+    </LineIcon>
+  );
+}
+
 export function KaraokeVignette() {
   return (
     <div className="kk-auth-vignette" aria-hidden="true">

@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Local\RoomTypeController;
 use App\Http\Controllers\Api\Local\SessionController;
 use App\Http\Controllers\Api\Local\TransactionController;
 use App\Http\Controllers\Api\Local\UserController;
+use App\Http\Controllers\Api\Local\WaitressCallController;
 use App\Http\Controllers\Api\Local\YouTubeController;
 use Illuminate\Support\Facades\Route;
 
@@ -42,6 +43,7 @@ Route::prefix('local')->group(function () {
         Route::post('playback/state', [RoomClientController::class, 'playbackState']);
         Route::get('youtube/search', [YouTubeController::class, 'search'])->middleware('throttle:youtube-search');
         Route::get('playback/source/{videoId}', [YouTubeController::class, 'source']);
+        Route::post('waitress-calls', [WaitressCallController::class, 'store']);
     });
 
     // Signed local MP4 stream: no device auth, short-lived relative signature.
@@ -83,6 +85,9 @@ Route::prefix('local')->group(function () {
         Route::get('transactions/{transaction}', [TransactionController::class, 'show']);
         Route::get('transactions/{transaction}/receipt', [TransactionController::class, 'receipt']);
         Route::get('transactions/{transaction}/print', [TransactionController::class, 'print']);
+
+        Route::get('waitress-calls', [WaitressCallController::class, 'index']);
+        Route::post('waitress-calls/{waitressCall}/resolve', [WaitressCallController::class, 'resolve']);
 
         Route::middleware('role:owner')->group(function () {
             Route::get('reports', [ReportController::class, 'index']);

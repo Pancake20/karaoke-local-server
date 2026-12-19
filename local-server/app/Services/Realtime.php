@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Events\RoomStateChanged;
 use App\Events\SiteMonitoringChanged;
+use App\Events\WaitressCallChanged;
 use App\Models\KaraokeSession;
 use App\Models\Room;
+use App\Models\WaitressCall;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -65,5 +67,35 @@ final class Realtime
         $license = app(LicenseService::class)->info();
 
         event(new SiteMonitoringChanged($roomId, $roomStatus, $activeSessions, $license, $reason));
+    }
+
+    /**
+     * Broadcast a waitress call change to private-site.waitress.
+     */
+    public static function waitressCall(WaitressCall $call, string $action = 'called'): void
+    {
+        $call = $call->fresh(['room', 'resolvedBy']);
+
+        if (! $call) {
+            return;
+        }
+
+        $payload = Presented::waitressCall($call);
+        $room = $call->room;
+
+        try {
+            event(new WaitressCallChanged(
+                $action,
+                $payload,
+                $room?->id ?? (string) $call->room_id,
+                $room?->name ?? '',
+            ));
+        } catch (Throwable $exception) {
+            Log::warning('waitress.call broadcast failed', [
+                'waitress_call_id' => $call->id,
+                'action' => $action,
+                'error' => $exception->getMessage(),
+            ]);
+        }
     }
 }

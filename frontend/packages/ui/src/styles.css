@@ -789,6 +789,75 @@ textarea:disabled {
   border-color: var(--kk-info);
 }
 
+/* ------------------------------ Waitress dock ----------------------------- */
+
+.kk-waitress-dock {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 70;
+  width: min(340px, calc(100vw - 2rem));
+  border: 1px solid var(--kk-warning-border);
+  border-radius: var(--kk-radius);
+  background: var(--kk-surface);
+  box-shadow: var(--kk-shadow);
+  overflow: hidden;
+}
+
+.kk-waitress-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--kk-warning-border);
+  background: var(--kk-warning-bg);
+}
+
+.kk-waitress-dock-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 750;
+  color: var(--kk-warning);
+}
+
+.kk-waitress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+}
+
+.kk-waitress-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--kk-border);
+  border-radius: var(--kk-radius-sm);
+  background: var(--kk-surface-2);
+}
+
+.kk-waitress-item-main {
+  min-width: 0;
+}
+
+.kk-waitress-room {
+  margin: 0;
+  font-weight: 700;
+}
+
+.kk-waitress-time {
+  margin: 0.1rem 0 0;
+  font-size: 0.78rem;
+  color: var(--kk-muted);
+}
+
 /* ------------------------------ App shell/layout -------------------------- */
 
 .kk-shell {
@@ -1840,6 +1909,17 @@ textarea:disabled {
   padding: 0 0.85rem;
 }
 
+.kk-waitress-btn {
+  padding: 0 0.85rem;
+  white-space: nowrap;
+}
+
+.kk-tablet-waitress {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 0.25rem;
+}
+
 .kk-queue-toggle .kk-nav-badge {
   margin-left: 0;
   padding: 0.05rem 0.4rem;
@@ -2510,7 +2590,8 @@ textarea:disabled {
   }
 
   .kk-connection-btn,
-  .kk-queue-toggle {
+  .kk-queue-toggle,
+  .kk-waitress-btn {
     padding: 0 0.55rem;
   }
 }
@@ -2565,6 +2646,11 @@ textarea:disabled {
     min-height: 44px;
     padding: 0 0.75rem;
     white-space: nowrap;
+  }
+
+  .kk-tablet-waitress {
+    width: auto;
+    margin-top: 0;
   }
 
   .kk-tablet-session-brief {

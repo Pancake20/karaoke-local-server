@@ -1004,6 +1004,58 @@ User management body:
 The system refuses to delete/demote the last active owner
 (`422 last_owner`) and to self-delete (`422 cannot_delete_self`).
 
+### 2.10 Waitress calls
+
+| Method | Path | Auth / Role |
+| --- | --- | --- |
+| POST | `/api/local/room/waitress-calls` | device token (`tablet` only) |
+| GET | `/api/local/waitress-calls?status=pending\|resolved\|all` | owner, cashier |
+| POST | `/api/local/waitress-calls/{waitress_call}/resolve` | owner, cashier |
+
+`WaitressCall`:
+
+```json
+{
+  "id": "uuid",
+  "room_id": "uuid",
+  "room_name": "Ruang 1",
+  "session_id": "uuid",
+  "device_id": "uuid",
+  "status": "pending",
+  "requested_at": "2026-12-19T10:00:00+07:00",
+  "resolved_at": null,
+  "resolved_by_user_id": null,
+  "resolved_by_name": null,
+  "resolution": null
+}
+```
+
+- `POST /api/local/room/waitress-calls` requires a `tablet` device token; a
+  `room_client` token is rejected `403 forbidden`. A locked tablet is rejected
+  `422 operation_rejected`, and a room without an active session is rejected
+  `422 operation_rejected`. Only one `pending` call may exist per room
+  (partial unique index on `room_id WHERE status = 'pending'`). When a pending
+  call already exists the request is idempotent and returns that call with
+  HTTP `200` plus additive `"already_pending": true`; a new call returns HTTP
+  `201` with `"already_pending": false`.
+- `GET /api/local/waitress-calls` returns a flat array of `WaitressCall`,
+  newest first. `status` defaults to `pending` (`resolved` and `all` accepted).
+  Supports the usual optional `page`/`per_page` pagination envelope.
+- `POST /api/local/waitress-calls/{id}/resolve` sets `status: "resolved"`,
+  `resolved_at`, `resolved_by_user_id` (acting portal user),
+  `resolved_by_name`, and `resolution: "resolved_by_staff"`, and returns the
+  updated `WaitressCall`. Resolution is deterministic: the first resolution
+  wins; repeating it on an already-resolved call returns `409
+  operation_rejected` and does not modify the stored call. Unknown or
+  malformed ids return `404 not_found`.
+- Pending calls are auto-resolved with `resolution: "session_ended"` and
+  `resolved_by_user_id: null` when their session ends, either manually or by
+  overdue expiry (scheduler or device-request check).
+- Audit actions: `waitress.called` (actor: calling tablet device) and
+  `waitress.resolved` (actor: resolving user, or system for auto-resolution).
+- Device tokens are rejected `401 unauthenticated` on the portal endpoints and
+  on the `private-site.waitress` channel.
+
 ---
 
 ## 3. Realtime (Laravel Reverb)
@@ -1015,6 +1067,7 @@ Private channels; auth via `POST /broadcasting/auth` with the same bearer token
 | --- | --- | --- |
 | `private-room.{room_id}` | room client, tablet in that room, owner/cashier | live room state |
 | `private-site.monitoring` | owner/cashier | site-wide monitoring |
+| `private-site.waitress` | owner/cashier (active users only) | waitress calls: called / resolved |
 
 Events:
 
@@ -1023,6 +1076,7 @@ Events:
 | `room.state` | `room.{room_id}` | `RoomState` (same shape as §2.7) |
 | `session.warning` | `room.{room_id}` | `{ session_id, remaining_seconds, message }` |
 | `site.monitoring` | `site.monitoring` | `{ room_id, room_status, active_sessions, license }` |
+| `waitress.call` | `site.waitress` | `{ action: "called"\|"resolved", call: WaitressCall, room: { id, name }, server_time }` |
 
 A 5-minute warning is broadcast for sessions whose `scheduled_end_at` falls
 within the warning window. The `.env` Reverb key must match the frontend; the
@@ -1064,8 +1118,8 @@ license until contact resumes, subject to the existing offline-grace policy.
 
 ## 5. Change control
 
-- This file is versioned `1.2.0`; `1.1.0` and `1.0.0` remain frozen, and `1.2.0`
-  is an additive minor bump for `playback.confirmed_at`.
+- This file is versioned `1.4.0`; `1.3.0`, `1.2.0`, `1.1.0`, and `1.0.0`
+  remain frozen, and `1.4.0` is an additive minor bump for waitress calls.
 - Additions/renames require a documented gap in
   `docs/OPEN_QUESTIONS_BACKEND.md`, frontend agreement, and a version bump.
 - The implementation report records any deviation from the source specs in
@@ -1083,6 +1137,25 @@ license until contact resumes, subject to the existing offline-grace policy.
 ---
 
 ## Changelog
+
+### v1.4.0 — 2026-12-19
+
+- **Added (additive):** waitress call endpoints: device-only
+  `POST /api/local/room/waitress-calls` (tablet, active session, unlocked,
+  idempotent single pending call per room with `already_pending` flag on the
+  response), portal `GET /api/local/waitress-calls?status=pending|resolved|all`
+  (flat array, default `pending`), and `POST
+  /api/local/waitress-calls/{id}/resolve` (`resolved_by_staff`, deterministic
+  `409 operation_rejected` when already resolved, `404 not_found` for unknown
+  ids). Pending calls auto-resolve as `session_ended` on every session end
+  path. New `WaitressCall` shape documented in §2.10.
+- **Added (additive):** private channel `site.waitress` (active portal users
+  only; device tokens rejected) and event `waitress.call` with
+  `{ action, call, room, server_time }` broadcast on call created, resolved,
+  and auto-resolved. Audit actions `waitress.called` and `waitress.resolved`.
+  Existing endpoints, channels, fields, and payload shapes are unchanged. Owner
+  request: tablet "Panggil Waitress" with confirmation, cashier sound/toast and
+  persistent portal pending-call list (owner list/badge without sound).
 
 ### v1.3.0 — 2026-12-18
 
