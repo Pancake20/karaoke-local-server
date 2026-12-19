@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { LogoutIcon, SidebarToggleIcon } from './KaraokeIcons';
 
 export interface NavItem {
   href: string;
   label: string;
   badge?: string | number;
+  icon?: ReactNode;
 }
 
 export interface AppShellProps {
   brand: ReactNode;
   brandSubtitle?: string;
+  brandMark?: string;
   nav: NavItem[];
   activePath: string;
   onNavigate: (href: string) => void;
@@ -19,15 +23,46 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
+const SIDEBAR_STORAGE_KEY = 'kk.sidebar.collapsed';
+const NAV_ID = 'kk-primary-nav';
+
+function readCollapsedPreference(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsedPreference(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+  } catch {
+    // Storage may be blocked (private mode or policy); collapse still works for this session.
+  }
+}
+
 function resolveHref(basePath: string, href: string): string {
   const base = basePath.endsWith('/') ? basePath : `${basePath}/`;
   const normalized = href.startsWith('/') ? href.slice(1) : href;
   return `${base}${normalized}`;
 }
 
+function brandMarkOf(brand: ReactNode, override?: string): string {
+  if (override && override.trim().length > 0) return override.trim().charAt(0).toUpperCase();
+  if (typeof brand === 'string' && brand.trim().length > 0) return brand.trim().charAt(0).toUpperCase();
+  return 'K';
+}
+
+function initialOf(name: string): string {
+  const trimmed = name.trim();
+  return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : '?';
+}
+
 export function AppShell({
   brand,
   brandSubtitle,
+  brandMark,
   nav,
   activePath,
   onNavigate,
@@ -37,14 +72,41 @@ export function AppShell({
   footer,
   children,
 }: AppShellProps) {
+  const [collapsed, setCollapsed] = useState(readCollapsedPreference);
+  const toggleLabel = collapsed ? 'Buka sidebar' : 'Ciutkan sidebar';
+
+  const toggleSidebar = () => {
+    setCollapsed((previous) => {
+      const next = !previous;
+      writeCollapsedPreference(next);
+      return next;
+    });
+  };
+
   return (
-    <div className="kk-shell">
+    <div className={`kk-shell${collapsed ? ' kk-shell-collapsed' : ''}`}>
       <aside className="kk-sidebar">
         <div className="kk-brand">
-          <div className="kk-brand-name">{brand}</div>
-          {brandSubtitle ? <div className="kk-brand-subtitle">{brandSubtitle}</div> : null}
+          <span className="kk-brand-mark" aria-hidden="true">
+            {brandMarkOf(brand, brandMark)}
+          </span>
+          <div className="kk-brand-text">
+            <div className="kk-brand-name">{brand}</div>
+            {brandSubtitle ? <div className="kk-brand-subtitle">{brandSubtitle}</div> : null}
+          </div>
+          <button
+            type="button"
+            className="kk-sidebar-toggle"
+            aria-expanded={!collapsed}
+            aria-controls={NAV_ID}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            onClick={toggleSidebar}
+          >
+            <SidebarToggleIcon collapsed={collapsed} />
+          </button>
         </div>
-        <nav className="kk-nav" aria-label="Navigasi utama">
+        <nav id={NAV_ID} className="kk-nav" aria-label="Navigasi utama">
           {nav.map((item) => {
             const active =
               activePath === item.href || (item.href !== '/' && activePath.startsWith(`${item.href}/`));
@@ -54,12 +116,18 @@ export function AppShell({
                 href={resolveHref(basePath, item.href)}
                 className={`kk-nav-link${active ? ' kk-nav-link-active' : ''}`}
                 aria-current={active ? 'page' : undefined}
+                title={collapsed ? item.label : undefined}
                 onClick={(event) => {
                   event.preventDefault();
                   onNavigate(item.href);
                 }}
               >
-                <span>{item.label}</span>
+                {item.icon ? (
+                  <span className="kk-nav-icon" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                ) : null}
+                <span className="kk-nav-label">{item.label}</span>
                 {item.badge !== undefined && item.badge !== '' ? (
                   <span className="kk-nav-badge">{item.badge}</span>
                 ) : null}
@@ -69,18 +137,28 @@ export function AppShell({
         </nav>
         {user ? (
           <div className="kk-userbox">
-            <div>
+            <span className="kk-user-avatar" aria-hidden="true">
+              {initialOf(user.name)}
+            </span>
+            <div className="kk-user-meta">
               <div className="kk-user-name">{user.name}</div>
               {user.roleLabel ? <div className="kk-user-role">{user.roleLabel}</div> : null}
             </div>
             {onLogout ? (
-              <button type="button" className="kk-btn kk-btn-secondary kk-btn-sm" onClick={onLogout}>
-                Keluar
+              <button
+                type="button"
+                className="kk-btn kk-btn-secondary kk-btn-sm kk-logout"
+                onClick={onLogout}
+                aria-label="Keluar"
+                title="Keluar"
+              >
+                <LogoutIcon className="kk-logout-icon" />
+                <span className="kk-logout-label">Keluar</span>
               </button>
             ) : null}
           </div>
         ) : null}
-        {footer}
+        {footer ? <div className="kk-sidebar-footer">{footer}</div> : null}
       </aside>
       <main className="kk-main">{children}</main>
     </div>

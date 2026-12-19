@@ -5,9 +5,18 @@ import { APP_BASE_PATHS, APP_NAME } from '@karaoke/shared';
 import {
   Alert,
   AppShell,
+  AuditLogIcon,
   Button,
+  DashboardIcon,
+  LicenseIcon,
   LoadingState,
+  PlansIcon,
+  ReceiptIcon,
   RouterProvider,
+  SiteIcon,
+  SubscriptionIcon,
+  TelemetryIcon,
+  TenantsIcon,
   ToastProvider,
   useRouter,
 } from '@karaoke/ui';
@@ -25,15 +34,15 @@ import { TelemetryPage } from './pages/TelemetryPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 
 const NAV: NavItem[] = [
-  { href: '/', label: 'Ringkasan' },
-  { href: '/tenants', label: 'Tenant' },
-  { href: '/plans', label: 'Paket' },
-  { href: '/sites', label: 'Site' },
-  { href: '/subscriptions', label: 'Langganan' },
-  { href: '/invoices', label: 'Invoice' },
-  { href: '/licenses', label: 'Lisensi' },
-  { href: '/telemetry', label: 'Telemetri' },
-  { href: '/audit-logs', label: 'Audit Log' },
+  { href: '/', label: 'Ringkasan', icon: <DashboardIcon /> },
+  { href: '/tenants', label: 'Tenant', icon: <TenantsIcon /> },
+  { href: '/plans', label: 'Paket', icon: <PlansIcon /> },
+  { href: '/sites', label: 'Site', icon: <SiteIcon /> },
+  { href: '/subscriptions', label: 'Langganan', icon: <SubscriptionIcon /> },
+  { href: '/invoices', label: 'Invoice', icon: <ReceiptIcon /> },
+  { href: '/licenses', label: 'Lisensi', icon: <LicenseIcon /> },
+  { href: '/telemetry', label: 'Telemetri', icon: <TelemetryIcon /> },
+  { href: '/audit-logs', label: 'Audit Log', icon: <AuditLogIcon /> },
 ];
 
 export function App() {

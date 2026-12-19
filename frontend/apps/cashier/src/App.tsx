@@ -6,10 +6,19 @@ import type { LocalUser } from '@karaoke/shared';
 import {
   Alert,
   AppShell,
+  BrandingIcon,
   Button,
+  DashboardIcon,
+  DevicesIcon,
   LoadingState,
+  PlayCircleIcon,
+  ReportsIcon,
+  RoomsIcon,
+  RoomTypesIcon,
   RouterProvider,
   ToastProvider,
+  TransactionsIcon,
+  UsersIcon,
   useRouter,
 } from '@karaoke/ui';
 import type { NavItem } from '@karaoke/ui';
@@ -17,6 +26,7 @@ import { api, applySession, tokenStore } from './api';
 import { WaitressCallNotifier } from './components/WaitressCallNotifier';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { OpenSessionPage } from './pages/OpenSessionPage';
 import { RoomsPage } from './pages/RoomsPage';
 import { RoomTypesPage } from './pages/RoomTypesPage';
 import { DevicesPage } from './pages/DevicesPage';
@@ -121,17 +131,24 @@ function CashierApp() {
   );
 }
 
-function buildNav(user: LocalUser): NavItem[] {
+export function buildNav(user: LocalUser): NavItem[] {
   const nav: NavItem[] = [
-    { href: '/', label: 'Dashboard' },
-    { href: '/rooms', label: 'Ruangan' },
-    { href: '/room-types', label: 'Tipe Ruangan' },
-    { href: '/devices', label: 'Perangkat' },
-    { href: '/transactions', label: 'Transaksi' },
+    { href: '/', label: 'Dashboard', icon: <DashboardIcon /> },
   ];
-  if (can(user.role, 'reports.view')) nav.push({ href: '/reports', label: 'Laporan' });
-  if (can(user.role, 'users.manage')) nav.push({ href: '/users', label: 'Pengguna' });
-  if (can(user.role, 'branding.manage')) nav.push({ href: '/branding', label: 'Branding' });
+  if (can(user.role, 'sessions.operate')) {
+    nav.push({ href: '/open-session', label: 'Buka Sesi', icon: <PlayCircleIcon /> });
+  }
+  nav.push(
+    { href: '/rooms', label: 'Ruangan', icon: <RoomsIcon /> },
+    { href: '/room-types', label: 'Tipe Ruangan', icon: <RoomTypesIcon /> },
+    { href: '/devices', label: 'Perangkat', icon: <DevicesIcon /> },
+    { href: '/transactions', label: 'Transaksi', icon: <TransactionsIcon /> },
+  );
+  if (can(user.role, 'reports.view')) nav.push({ href: '/reports', label: 'Laporan', icon: <ReportsIcon /> });
+  if (can(user.role, 'users.manage')) nav.push({ href: '/users', label: 'Pengguna', icon: <UsersIcon /> });
+  if (can(user.role, 'branding.manage')) {
+    nav.push({ href: '/branding', label: 'Branding', icon: <BrandingIcon /> });
+  }
   return nav;
 }
 
@@ -156,7 +173,7 @@ function CashierShell({ user, onLogout }: { user: LocalUser; onLogout: () => voi
   );
 }
 
-function RouteContent({
+export function RouteContent({
   path,
   user,
   onNavigate,
@@ -180,7 +197,8 @@ function RouteContent({
     </Alert>
   );
 
-  if (clean === '/') return <DashboardPage role={user.role} />;
+  if (clean === '/') return <DashboardPage role={user.role} onNavigate={onNavigate} />;
+  if (clean === '/open-session') return <OpenSessionPage role={user.role} onNavigate={onNavigate} />;
   if (clean === '/rooms') return <RoomsPage role={user.role} />;
   if (clean === '/room-types') return <RoomTypesPage role={user.role} />;
   if (clean === '/devices') return <DevicesPage role={user.role} />;

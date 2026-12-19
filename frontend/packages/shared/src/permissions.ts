@@ -44,7 +44,8 @@ export const LOCAL_ROLE_PERMISSIONS: Record<LocalRole, readonly LocalPermission[
 
 export function can(role: LocalRole | null | undefined, permission: LocalPermission): boolean {
   if (!role) return false;
-  return LOCAL_ROLE_PERMISSIONS[role].includes(permission);
+  const permissions = LOCAL_ROLE_PERMISSIONS[role] as readonly LocalPermission[] | undefined;
+  return permissions ? permissions.includes(permission) : false;
 }
 
 export function isOwner(role: LocalRole | null | undefined): boolean {

@@ -24,6 +24,138 @@ function LineIcon({ className, children }: IconProps & { children: ReactNode }) 
   );
 }
 
+function NavIcon({ className, children }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function DashboardIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+    </NavIcon>
+  );
+}
+
+export function PlayCircleIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M10.2 8.9l5 3.1-5 3.1z" />
+    </NavIcon>
+  );
+}
+
+export function RoomTypesIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <path d="M12 3.8l8 4-8 4-8-4 8-4z" />
+      <path d="M4 11.8l8 4 8-4" />
+      <path d="M4 15.8l8 4 8-4" />
+    </NavIcon>
+  );
+}
+
+export function TransactionsIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <rect x="3.5" y="6" width="17" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.6" />
+      <path d="M7 9.6h.01M17 14.4h.01" />
+    </NavIcon>
+  );
+}
+
+export function UsersIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <circle cx="9" cy="8.3" r="3.2" />
+      <path d="M3.8 19c.6-3 2.6-4.6 5.2-4.6s4.6 1.6 5.2 4.6" />
+      <path d="M15.4 5.5a3.2 3.2 0 0 1 0 5.7" />
+      <path d="M17.2 14.6c1.7.6 2.7 2.1 3 4.4" />
+    </NavIcon>
+  );
+}
+
+export function BrandingIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-.9 2-1.8 0-.8-.5-1.2-.5-2 0-1 .8-1.7 1.9-1.7h1.8a3.3 3.3 0 0 0 3.3-3.3c0-4.5-3.8-8.2-8.5-8.2z" />
+      <circle cx="8" cy="10" r="0.9" />
+      <circle cx="12" cy="7.4" r="0.9" />
+      <circle cx="16" cy="10" r="0.9" />
+    </NavIcon>
+  );
+}
+
+export function TenantsIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <rect x="4" y="8" width="16" height="11" rx="2" />
+      <path d="M9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8" />
+      <path d="M4 12.5h16" />
+    </NavIcon>
+  );
+}
+
+export function PlansIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <path d="M12 3.5l7.5 4v9L12 20.5l-7.5-4v-9l7.5-4z" />
+      <path d="M4.5 7.5L12 11.5l7.5-4" />
+      <path d="M12 11.5v9" />
+    </NavIcon>
+  );
+}
+
+export function AuditLogIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <rect x="5" y="5" width="14" height="15.5" rx="2" />
+      <path d="M9 3.5h6v3H9z" />
+      <path d="M8.5 11h7M8.5 14.5h7M8.5 18h4" />
+    </NavIcon>
+  );
+}
+
+export function LogoutIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3" />
+      <path d="M14 8l4 4-4 4" />
+      <path d="M18 12H9" />
+    </NavIcon>
+  );
+}
+
+export function SidebarToggleIcon({ collapsed, className }: IconProps & { collapsed: boolean }) {
+  return (
+    <NavIcon className={className}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M9.5 4.5v15" />
+      {collapsed ? <path d="M14 9.5l2.5 2.5-2.5 2.5" /> : <path d="M16.5 9.5L14 12l2.5 2.5" />}
+    </NavIcon>
+  );
+}
+
 export function SiteIcon({ className }: IconProps) {
   return (
     <LineIcon className={className}>

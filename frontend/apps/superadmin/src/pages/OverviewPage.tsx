@@ -1,11 +1,43 @@
+import { useMemo } from 'react';
 import { errorMessage } from '@karaoke/api-client';
 import { formatDateTime, formatIDR, formatNumberID } from '@karaoke/shared';
-import { Alert, Badge, Button, Card, DataTable, LoadingState, PageHeader, StatCard, useResource } from '@karaoke/ui';
+import type { TelemetryLog } from '@karaoke/shared';
+import {
+  Alert,
+  Badge,
+  BarChart,
+  Button,
+  Card,
+  DataTable,
+  LoadingState,
+  MetricCard,
+  PageHeader,
+  ProgressMeter,
+  useResource,
+} from '@karaoke/ui';
 import type { Column } from '@karaoke/ui';
 import { api } from '../api';
 
 export function OverviewPage() {
   const { data, error, loading, reload } = useResource(() => api.overview(), []);
+
+  const siteRevenue = useMemo(() => {
+    const latest = new Map<string, TelemetryLog>();
+    for (const entry of data?.telemetry ?? []) {
+      if (!latest.has(entry.site_id)) latest.set(entry.site_id, entry);
+    }
+    return Array.from(latest.values());
+  }, [data]);
+
+  const activePercent = data && data.sites_count > 0 ? (data.active_sites / data.sites_count) * 100 : 0;
+  const chartItems = siteRevenue.map((entry, index) => ({
+    key: entry.site_id,
+    label: entry.site_code,
+    value: entry.daily_revenue_summary,
+    valueLabel: formatIDR(entry.daily_revenue_summary),
+    title: `${entry.site_name}: ${formatIDR(entry.daily_revenue_summary)}`,
+    highlight: index === 0,
+  }));
 
   return (
     <div>
@@ -36,16 +68,27 @@ export function OverviewPage() {
       ) : null}
 
       {data ? (
-        <div className="kk-stack">
-          <div className="kk-stat-grid">
-            <StatCard label="Total Tenant" value={formatNumberID(data.tenants_count)} />
-            <StatCard
+        <div className="kk-bento">
+          <div className="kk-bento-item kk-bento-span-3">
+            <MetricCard label="Total Tenant" value={formatNumberID(data.tenants_count)} />
+          </div>
+          <div className="kk-bento-item kk-bento-span-3">
+            <MetricCard
               label="Total Site"
               value={formatNumberID(data.sites_count)}
               hint={`${formatNumberID(data.active_sites)} aktif · ${formatNumberID(data.suspended_sites)} ditangguhkan`}
             />
-            <StatCard label="MRR" value={formatIDR(data.mrr)} hint="Pendapatan berulang bulanan" tone="success" />
-            <StatCard
+          </div>
+          <div className="kk-bento-item kk-bento-span-3">
+            <MetricCard
+              label="MRR"
+              value={formatIDR(data.mrr)}
+              hint="Pendapatan berulang bulanan"
+              tone="accent"
+            />
+          </div>
+          <div className="kk-bento-item kk-bento-span-3">
+            <MetricCard
               label="Invoice Tertunggak"
               value={formatNumberID(data.unpaid_invoices_count)}
               hint={formatIDR(data.unpaid_invoices_amount)}
@@ -53,13 +96,45 @@ export function OverviewPage() {
             />
           </div>
 
-          <Card title="Telemetri Terbaru" subtitle="Laporan heartbeat dari local server tiap site.">
-            <OverviewTelemetryTable rows={data.telemetry} />
-          </Card>
+          <div className="kk-bento-item kk-bento-span-3">
+            <MetricCard label="Site Aktif" value={formatNumberID(data.active_sites)} />
+          </div>
+          <div className="kk-bento-item kk-bento-span-3">
+            <MetricCard label="Site Ditangguhkan" value={formatNumberID(data.suspended_sites)} />
+          </div>
+          <div className="kk-bento-item kk-bento-span-6">
+            <div className="kk-metric">
+              <p className="kk-metric-label">Site Aktif</p>
+              <p className="kk-metric-value">{`${Math.round(activePercent)}%`}</p>
+              <ProgressMeter
+                label="Site Aktif"
+                percent={activePercent}
+                caption={`${formatNumberID(data.active_sites)} dari ${formatNumberID(data.sites_count)} site aktif`}
+              />
+            </div>
+          </div>
 
-          <Card title="Aktivitas Terbaru" subtitle="Audit log terakhir dari seluruh platform.">
-            <OverviewAuditTable rows={data.recent_audit_logs} />
-          </Card>
+          <div className="kk-bento-item kk-bento-span-12">
+            <Card title="Pendapatan Hari Ini per Site" subtitle="Nilai telemetri terbaru tiap site.">
+              <BarChart
+                items={chartItems}
+                ariaLabel="Pendapatan hari ini per site"
+                empty="Belum ada data telemetri."
+              />
+            </Card>
+          </div>
+
+          <div className="kk-bento-item kk-bento-span-12">
+            <Card title="Aktivitas Terbaru" subtitle="Audit log terakhir dari seluruh platform.">
+              <OverviewAuditTable rows={data.recent_audit_logs} />
+            </Card>
+          </div>
+
+          <div className="kk-bento-item kk-bento-span-12">
+            <Card title="Telemetri Terbaru" subtitle="Laporan heartbeat dari local server tiap site.">
+              <OverviewTelemetryTable rows={data.telemetry} />
+            </Card>
+          </div>
         </div>
       ) : null}
     </div>
