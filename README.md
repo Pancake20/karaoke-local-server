@@ -13,7 +13,7 @@ repo ini.
 | --- | --- |
 | `local-server/` | Laravel Local Server — API lokal, auth/RBAC, rooms, pairing, sesi, antrean + playback, Reverb, transaksi + struk, branding, verifikasi lisensi offline, heartbeat/sync ke Cloud. |
 | `frontend/` | npm workspaces webapp browser: `apps/tablet` (`/tablet/`) dan `apps/cashier` (`/cashier/`) + `packages/shared`, `packages/api-client`, `packages/ui`. |
-| `deploy/local/` | Stack produksi local-only: `docker-compose.yml`, `install.sh` satu perintah, `nginx.conf`, `web.Dockerfile`, `.env.site.example`. |
+| `deploy/local/` | Stack produksi local-only: `docker-compose.yml`, `install.sh` satu perintah, `firewall.sh` (ufw/firewalld + `DOCKER-USER`), `nginx.conf`, `web.Dockerfile`, `.env.site.example`. |
 | `electron/` | Room Client Electron standalone — pairing, kiosk fullscreen, pemutar video lokal, auto-recovery; target rilis Linux `.AppImage` dan Windows x64 portable `.exe`. |
 | `youtube-sidecar/` | Sidecar internal pencarian YouTube (Node + `youtubei.js` pinned) untuk service Compose `youtube-search`. |
 | `infra/docker/` | Dockerfile yang dipakai Compose lokal: `php/local.Dockerfile` dan `youtube-sidecar/Dockerfile`. |
@@ -40,14 +40,24 @@ cp deploy/local/.env.site.example deploy/local/.env
 ./deploy/local/install.sh
 ```
 
-Skrip memeriksa Docker/Compose, membuat secret acak di `deploy/local/.env` (izin
-`600`), build image (PHP local, web statis Tablet/Kasir, sidecar YouTube), menjalankan
-semua service, menunggu health, migrasi, membuat owner pertama, lalu mencoba
-`license:refresh`. Setelah selesai:
+Skrip memeriksa Docker/Compose, mendeteksi **IP LAN host + CIDR subnet** dari
+interface default, membuat secret acak di `deploy/local/.env` (izin `600`), build
+image (PHP local, web statis Tablet/Kasir, sidecar YouTube), menjalankan semua
+service, menunggu health, migrasi, membuat owner pertama, lalu mencoba
+`license:refresh`. Port web hanya di-bind ke IP LAN host (`SITE_BIND_IP`) dan
+dibatasi firewall (ufw/firewalld + chain `DOCKER-USER` `KARAOKE-SITE`) hanya untuk
+subnet LAN (`SITE_LAN_CIDR`); database, Redis, Reverb, dan sidecar tetap internal.
+Setelah selesai, buka dari perangkat yang berada di LAN/Wi-Fi yang sama:
 
-- **Tablet:** `http://<SITE_HOST>:<port>/tablet/`
-- **Kasir/Owner:** `http://<SITE_HOST>:<port>/cashier/`
-- **Health:** `http://<SITE_HOST>:<port>/api/local/health`
+- **Tablet:** `http://<ip-server>:<port>/tablet/`
+- **Kasir/Owner:** `http://<ip-server>:<port>/cashier/`
+- **Health:** `http://<ip-server>:<port>/api/local/health`
+- **Pairing:** `http://<ip-server>:<port>/pair?code=<6-digit>`
+
+Override IP/CIDR lewat `--bind-ip`/`--lan-cidr` (atau env `SITE_BIND_IP`/
+`SITE_LAN_CIDR`); lewati firewall dengan `--no-firewall`. Bila IP host berubah,
+jalankan ulang `./deploy/local/install.sh` agar bind + aturan firewall mengikuti IP
+baru.
 
 Panduan lengkap (mode non-interaktif/flag, TLS di belakang reverse proxy, update versi,
 pairing, dan troubleshooting):

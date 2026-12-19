@@ -11,6 +11,8 @@ ENV_FILE="$SCRIPT_DIR/.env"
 ENV_SITE_HOST="${SITE_HOST:-}"
 ENV_SITE_PORT="${SITE_PORT:-}"
 ENV_SITE_SCHEME="${SITE_SCHEME:-}"
+ENV_SITE_BIND_IP="${SITE_BIND_IP:-}"
+ENV_SITE_LAN_CIDR="${SITE_LAN_CIDR:-}"
 ENV_CLOUD_API_URL="${CLOUD_API_URL:-}"
 ENV_SITE_CODE="${SITE_CODE:-}"
 ENV_SITE_API_TOKEN="${SITE_API_TOKEN:-}"
@@ -22,6 +24,8 @@ ENV_OWNER_PASSWORD="${OWNER_PASSWORD:-}"
 FLAG_SITE_HOST=""
 FLAG_SITE_PORT=""
 FLAG_SITE_SCHEME=""
+FLAG_BIND_IP=""
+FLAG_LAN_CIDR=""
 FLAG_CLOUD_API_URL=""
 FLAG_SITE_CODE=""
 FLAG_SITE_TOKEN=""
@@ -31,6 +35,7 @@ FLAG_OWNER_EMAIL=""
 FLAG_OWNER_PASSWORD=""
 NON_INTERACTIVE=0
 SKIP_CLOUD_CHECK=0
+NO_FIREWALL=0
 
 usage() {
   cat <<'EOF'
@@ -43,6 +48,8 @@ Opsi:
   --site-host <host>            IP LAN / domain host site (boleh disertai :port/skema)
   --site-port <port>            Port web site (default 8080)
   --site-scheme <http|https>    Skema URL publik (default http)
+  --bind-ip <ipv4>              IP LAN host untuk bind port (default: deteksi otomatis)
+  --lan-cidr <ipv4/cidr>        CIDR subnet LAN yang boleh akses (default: deteksi otomatis)
   --cloud-api-url <url>         Base URL Cloud (akhiran /api/cloud dipangkas)
   --site-code <kode>            Kode site dari Superadmin
   --site-token <token>          Token site dari Superadmin
@@ -52,11 +59,17 @@ Opsi:
   --owner-password <password>   Password owner (minimal 8 karakter)
   --non-interactive             Jangan bertanya; gagal bila nilai wajib kosong
   --skip-cloud-check            Lewati license:refresh setelah instalasi
+  --no-firewall                 Lewati pengaturan firewall (ufw/firewalld/DOCKER-USER)
   -h, --help                    Tampilkan bantuan ini
 
 Nilai juga dapat diberikan lewat variabel lingkungan atau file deploy/local/.env.
-Variabel: SITE_HOST, SITE_PORT, SITE_SCHEME, CLOUD_API_URL, SITE_CODE,
-SITE_API_TOKEN, LICENSE_PUBLIC_KEY, OWNER_NAME, OWNER_EMAIL, OWNER_PASSWORD.
+Variabel: SITE_HOST, SITE_PORT, SITE_SCHEME, SITE_BIND_IP, SITE_LAN_CIDR,
+CLOUD_API_URL, SITE_CODE, SITE_API_TOKEN, LICENSE_PUBLIC_KEY, OWNER_NAME,
+OWNER_EMAIL, OWNER_PASSWORD.
+
+SITE_BIND_IP & SITE_LAN_CIDR selalu dideteksi ulang dari interface default host
+kecuali di-override lewat flag atau variabel lingkungan; hasilnya ditulis ke
+deploy/local/.env. Jalankan ulang install.sh bila IP LAN host berubah.
 EOF
 }
 
@@ -89,6 +102,18 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --site-scheme=*) FLAG_SITE_SCHEME="${1#*=}"; shift ;;
+    --bind-ip)
+      [[ $# -ge 2 ]] || die "Opsi --bind-ip membutuhkan nilai."
+      FLAG_BIND_IP="$2"
+      shift 2
+      ;;
+    --bind-ip=*) FLAG_BIND_IP="${1#*=}"; shift ;;
+    --lan-cidr)
+      [[ $# -ge 2 ]] || die "Opsi --lan-cidr membutuhkan nilai."
+      FLAG_LAN_CIDR="$2"
+      shift 2
+      ;;
+    --lan-cidr=*) FLAG_LAN_CIDR="${1#*=}"; shift ;;
     --cloud-api-url)
       [[ $# -ge 2 ]] || die "Opsi --cloud-api-url membutuhkan nilai."
       FLAG_CLOUD_API_URL="$2"
@@ -133,6 +158,7 @@ while [[ $# -gt 0 ]]; do
     --owner-password=*) FLAG_OWNER_PASSWORD="${1#*=}"; shift ;;
     --non-interactive) NON_INTERACTIVE=1; shift ;;
     --skip-cloud-check) SKIP_CLOUD_CHECK=1; shift ;;
+    --no-firewall) NO_FIREWALL=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "Opsi tidak dikenal: $1 (gunakan --help)" ;;
   esac
@@ -143,6 +169,81 @@ trim() {
   value="${value#"${value%%[![:space:]]*}"}"
   value="${value%"${value##*[![:space:]]}"}"
   printf '%s' "$value"
+}
+
+is_ipv4() {
+  local ip="$1" octet
+  [[ "$ip" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+  for octet in "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}"; do
+    [[ "$octet" =~ ^(0|[1-9][0-9]{0,2})$ ]] || return 1
+    (( octet <= 255 )) || return 1
+  done
+}
+
+normalize_cidr() {
+  local cidr="$1" ip prefix a b c d value mask net
+  [[ "$cidr" == */* ]] || return 1
+  ip="${cidr%%/*}"
+  prefix="${cidr#*/}"
+  is_ipv4 "$ip" || return 1
+  [[ "$prefix" =~ ^(0|[1-9][0-9]?)$ ]] || return 1
+  (( prefix <= 32 )) || return 1
+  IFS=. read -r a b c d <<< "$ip"
+  value=$(( (a << 24) | (b << 16) | (c << 8) | d ))
+  if (( prefix == 0 )); then
+    mask=0
+  else
+    mask=$(( (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF ))
+  fi
+  net=$(( value & mask ))
+  printf '%d.%d.%d.%d/%d' "$(( (net >> 24) & 255 ))" "$(( (net >> 16) & 255 ))" "$(( (net >> 8) & 255 ))" "$(( net & 255 ))" "$prefix"
+}
+
+DETECTED_LAN_IFACE=""
+DETECTED_LAN_IP=""
+DETECTED_LAN_CIDR=""
+
+detect_lan_info() {
+  DETECTED_LAN_IFACE=""
+  DETECTED_LAN_IP=""
+  DETECTED_LAN_CIDR=""
+  command -v ip >/dev/null 2>&1 || return 1
+
+  local route iface="" line ipaddr prefix cidr candidate
+  route="$(ip -4 route show default 2>/dev/null | head -n1 || true)"
+  if [[ "$route" =~ dev[[:space:]]+([^[:space:]]+) ]]; then
+    iface="${BASH_REMATCH[1]}"
+  fi
+
+  if [[ -z "$iface" ]]; then
+    while IFS= read -r line; do
+      if [[ "$line" =~ ^[0-9]+:[[:space:]]+([^[:space:]]+)[[:space:]]+inet[[:space:]] ]]; then
+        candidate="${BASH_REMATCH[1]}"
+        case "$candidate" in
+          lo|docker*|br-*|veth*|virbr*) continue ;;
+        esac
+        iface="$candidate"
+        break
+      fi
+    done < <(ip -4 -o addr show 2>/dev/null || true)
+  fi
+  [[ -n "$iface" ]] || return 1
+
+  line="$(ip -4 -o addr show dev "$iface" scope global 2>/dev/null | grep -F ' inet ' | head -n1 || true)"
+  if [[ -z "$line" ]]; then
+    line="$(ip -4 -o addr show dev "$iface" 2>/dev/null | grep -F ' inet ' | head -n1 || true)"
+  fi
+  if [[ "$line" =~ inet[[:space:]]+([0-9.]+)/([0-9]+) ]]; then
+    ipaddr="${BASH_REMATCH[1]}"
+    prefix="${BASH_REMATCH[2]}"
+  else
+    return 1
+  fi
+  cidr="$(normalize_cidr "${ipaddr}/${prefix}")" || return 1
+  DETECTED_LAN_IFACE="$iface"
+  DETECTED_LAN_IP="$ipaddr"
+  DETECTED_LAN_CIDR="$cidr"
+  return 0
 }
 
 # ---- Baca deploy/local/.env (tanpa mengeksekusi isi file) ----
@@ -271,6 +372,49 @@ SITE_PORT_NUM=$((10#$SITE_PORT))
 (( SITE_PORT_NUM >= 1 && SITE_PORT_NUM <= 65535 )) || die "SITE_PORT harus angka 1-65535."
 SITE_PORT="$SITE_PORT_NUM"
 
+# ---- Bind IP LAN & CIDR subnet ----
+detect_lan_info || true
+
+SITE_BIND_IP_INPUT="$(trim "${FLAG_BIND_IP:-${ENV_SITE_BIND_IP:-}}")"
+SITE_LAN_CIDR_INPUT="$(trim "${FLAG_LAN_CIDR:-${ENV_SITE_LAN_CIDR:-}}")"
+
+if [[ -n "$SITE_BIND_IP_INPUT" ]]; then
+  SITE_BIND_IP="$SITE_BIND_IP_INPUT"
+elif [[ -n "$DETECTED_LAN_IP" ]]; then
+  SITE_BIND_IP="$DETECTED_LAN_IP"
+else
+  SITE_BIND_IP="${DOTENV[SITE_BIND_IP]:-}"
+fi
+if [[ -n "$SITE_LAN_CIDR_INPUT" ]]; then
+  :
+elif [[ -n "$DETECTED_LAN_CIDR" ]]; then
+  SITE_LAN_CIDR_INPUT="$DETECTED_LAN_CIDR"
+else
+  SITE_LAN_CIDR_INPUT="${DOTENV[SITE_LAN_CIDR]:-}"
+fi
+
+if [[ -z "$SITE_BIND_IP" || -z "$SITE_LAN_CIDR_INPUT" ]]; then
+  die "Tidak dapat mendeteksi IP LAN/subnet host. Berikan --bind-ip <ipv4> dan --lan-cidr <ipv4/cidr> (atau SITE_BIND_IP/SITE_LAN_CIDR), atau pastikan perintah 'ip' tersedia dan host punya interface LAN."
+fi
+is_ipv4 "$SITE_BIND_IP" \
+  || die "SITE_BIND_IP tidak valid: '$SITE_BIND_IP'. Gunakan alamat IPv4, mis. 192.168.1.10."
+[[ "$SITE_BIND_IP" != "0.0.0.0" ]] \
+  || die "SITE_BIND_IP tidak boleh 0.0.0.0; gunakan IP LAN host atau 127.0.0.1."
+SITE_LAN_CIDR="$(normalize_cidr "$SITE_LAN_CIDR_INPUT")" \
+  || die "SITE_LAN_CIDR tidak valid: '$SITE_LAN_CIDR_INPUT'. Gunakan CIDR IPv4, mis. 192.168.1.0/24."
+
+SITE_LAN_IFACE=""
+if [[ "$SITE_BIND_IP" == 127.* ]]; then
+  SITE_LAN_IFACE=""
+elif [[ "$SITE_BIND_IP" == "$DETECTED_LAN_IP" && -n "$DETECTED_LAN_IFACE" ]]; then
+  SITE_LAN_IFACE="$DETECTED_LAN_IFACE"
+elif command -v ip >/dev/null 2>&1; then
+  iface_line="$(ip -4 -o addr show 2>/dev/null | grep -F " inet ${SITE_BIND_IP}/" | head -n1 || true)"
+  if [[ "$iface_line" =~ ^[0-9]+:[[:space:]]+([^[:space:]]+) ]]; then
+    SITE_LAN_IFACE="${BASH_REMATCH[1]}"
+  fi
+fi
+
 [[ "$SITE_CODE_RAW" =~ ^[a-z0-9][a-z0-9_-]*$ ]] \
   || die "SITE_CODE hanya boleh huruf kecil, angka, '-' dan '_' serta diawali huruf/angka."
 (( ${#SITE_CODE_RAW} >= 3 && ${#SITE_CODE_RAW} <= 64 )) \
@@ -334,6 +478,7 @@ fi
 
 MANAGED_KEYS=(
   SITE_HOST SITE_PORT SITE_SCHEME SITE_WS_SCHEME
+  SITE_BIND_IP SITE_LAN_CIDR
   CLOUD_API_URL SITE_CODE SITE_API_TOKEN LICENSE_PUBLIC_KEY
   LOCAL_APP_KEY DB_DATABASE DB_USERNAME DB_PASSWORD
   REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET
@@ -374,6 +519,8 @@ declare -A UPDATES=(
   [SITE_PORT]="$SITE_PORT"
   [SITE_SCHEME]="$SITE_SCHEME"
   [SITE_WS_SCHEME]="$SITE_WS_SCHEME"
+  [SITE_BIND_IP]="$SITE_BIND_IP"
+  [SITE_LAN_CIDR]="$SITE_LAN_CIDR"
   [CLOUD_API_URL]="$CLOUD_API_URL"
   [SITE_CODE]="$SITE_CODE"
   [SITE_API_TOKEN]="$SITE_API_TOKEN"
@@ -400,6 +547,38 @@ compose() {
 # ---- Build & jalankan service ----
 msg "Build image dan menjalankan service (postgres, redis, local-app, local-nginx, local-queue, local-scheduler, local-reverb, youtube-search)..."
 compose up -d --build --remove-orphans
+
+# ---- Firewall LAN (allow TCP SITE_PORT hanya dari SITE_LAN_CIDR) ----
+FIREWALL_SCRIPT="$SCRIPT_DIR/firewall.sh"
+FIREWALL_STATUS="tidak dijalankan"
+if [[ "$NO_FIREWALL" == "1" ]]; then
+  msg "Melewati aturan firewall (--no-firewall)."
+  FIREWALL_STATUS="dilewati (--no-firewall)"
+elif [[ -f "$FIREWALL_SCRIPT" ]]; then
+  msg "Mengatur firewall LAN (allow TCP ${SITE_PORT} hanya dari ${SITE_LAN_CIDR})..."
+  fw_args=(--port "$SITE_PORT" --lan-cidr "$SITE_LAN_CIDR" --bind-ip "$SITE_BIND_IP")
+  if [[ -n "$SITE_LAN_IFACE" ]]; then
+    fw_args+=(--iface "$SITE_LAN_IFACE")
+  fi
+  if [[ "$NON_INTERACTIVE" == "1" || ! -t 0 ]]; then
+    fw_args+=(--non-interactive)
+  fi
+  fw_log="$(mktemp)"
+  set +e
+  bash "$FIREWALL_SCRIPT" "${fw_args[@]}" 2>&1 | tee "$fw_log"
+  fw_rc=${PIPESTATUS[0]}
+  set -e
+  FIREWALL_STATUS="$(sed -n 's/^FIREWALL_STATUS:[[:space:]]*//p' "$fw_log" | tail -n1)"
+  rm -f "$fw_log"
+  if [[ "$fw_rc" != "0" ]]; then
+    echo "PERINGATAN: pengaturan firewall gagal (kode ${fw_rc}); periksa pesan di atas." >&2
+    [[ -n "$FIREWALL_STATUS" ]] || FIREWALL_STATUS="gagal (kode ${fw_rc})"
+  fi
+  [[ -n "$FIREWALL_STATUS" ]] || FIREWALL_STATUS="selesai"
+else
+  echo "PERINGATAN: $FIREWALL_SCRIPT tidak ditemukan; aturan firewall dilewati." >&2
+  FIREWALL_STATUS="dilewati (script firewall.sh tidak ditemukan)"
+fi
 
 wait_health() {
   local service="$1" timeout="${2:-180}"
@@ -429,15 +608,20 @@ wait_health local-app 180
 msg "Menjalankan migrasi database..."
 compose exec -T local-app php artisan migrate --force
 
+HEALTH_HOST="$SITE_BIND_IP"
+if [[ "$HEALTH_HOST" == 127.* ]]; then
+  HEALTH_HOST="127.0.0.1"
+fi
+
 http_health_code() {
   if command -v curl >/dev/null 2>&1; then
-    curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:${SITE_PORT}/api/local/health" 2>/dev/null || true
+    curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "http://${HEALTH_HOST}:${SITE_PORT}/api/local/health" 2>/dev/null || true
   else
     compose exec -T local-app curl -sS --max-time 5 -o /dev/null -w '%{http_code}' http://local-nginx/api/local/health 2>/dev/null || true
   fi
 }
 
-msg "Menunggu API /api/local/health di port ${SITE_PORT}..."
+msg "Menunggu API /api/local/health di ${HEALTH_HOST}:${SITE_PORT}..."
 deadline=$(( SECONDS + 180 ))
 http_code="000"
 while (( SECONDS < deadline )); do
@@ -542,14 +726,30 @@ fi
 
 # ---- Ringkasan ----
 protocol_url="${SITE_SCHEME}://${SITE_HOST}:${SITE_PORT}"
+if [[ "$SITE_BIND_IP" == 127.* ]]; then
+  access_host="127.0.0.1"
+  access_label="lokal (tidak terbuka ke LAN)"
+else
+  access_host="$SITE_BIND_IP"
+  access_label="LAN (hanya dari ${SITE_LAN_CIDR})"
+fi
+access_url="${SITE_SCHEME}://${access_host}:${SITE_PORT}"
 echo
 echo "=================================================================="
 echo "Instalasi Local Server selesai."
 echo "=================================================================="
-echo "Tablet:  ${protocol_url}/tablet/"
-echo "Kasir:   ${protocol_url}/cashier/"
-echo "Health:  ${protocol_url}/api/local/health"
-echo "Pairing: ${protocol_url}/pair?code=<6-digit>"
+echo "Akses ${access_label}:"
+echo "Tablet:  ${access_url}/tablet/"
+echo "Kasir:   ${access_url}/cashier/"
+echo "Health:  ${access_url}/api/local/health"
+echo "Pairing: ${access_url}/pair?code=<6-digit>"
+if [[ "$SITE_HOST" != "$access_host" || "$SITE_SCHEME" != "http" ]]; then
+  echo "SITE_HOST: ${protocol_url}/cashier/"
+fi
+echo
+echo "Bind port: ${SITE_BIND_IP}:${SITE_PORT} -> local-nginx:80"
+echo "LAN CIDR : ${SITE_LAN_CIDR}${SITE_LAN_IFACE:+ (interface ${SITE_LAN_IFACE})}"
+echo "Firewall : ${FIREWALL_STATUS}"
 echo
 if [[ -n "$OWNER_CREATED_EMAIL" ]]; then
   echo "Akun owner (login Kasir):"
@@ -566,7 +766,7 @@ echo
 echo "Lisensi Cloud: ${LICENSE_REFRESH_STATUS}"
 echo
 echo "Langkah berikutnya:"
-echo "  1. Tablet: buka ${protocol_url}/tablet/ (atau link /pair?code=...) lalu masukkan kode pairing dari menu Perangkat di Kasir."
+echo "  1. Tablet: buka ${access_url}/tablet/ (atau link /pair?code=...) lalu masukkan kode pairing dari menu Perangkat di Kasir."
 echo "  2. Room Client: salin karaoke-room-<versi>.AppImage ke Mini PC ruangan, chmod +x, jalankan, lalu masukkan kode pairing yang sama."
 echo "  3. Lisensi & sinkronisasi Cloud berjalan otomatis lewat local-scheduler (license:refresh tiap jam, cloud:sync tiap 5 menit)."
 echo "     Cek manual: docker compose -f deploy/local/docker-compose.yml exec local-app php artisan license:refresh"
