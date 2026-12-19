@@ -11,6 +11,7 @@ export interface YouTubeResultsSectionProps {
   excludedVideoIds: ReadonlySet<string>;
   canControl: boolean;
   actionBusy: string | null;
+  cooldownSeconds: number;
   onAddResult: (result: YouTubeSearchResult) => void | Promise<void>;
   onRetry: () => void;
 }
@@ -65,6 +66,7 @@ export function YouTubeResultsSection({
   excludedVideoIds,
   canControl,
   actionBusy,
+  cooldownSeconds,
   onAddResult,
   onRetry,
 }: YouTubeResultsSectionProps) {
@@ -90,7 +92,12 @@ export function YouTubeResultsSection({
           tone="danger"
           title="Pencarian YouTube gagal"
           actions={
-            <Button size="sm" variant="secondary" onClick={onRetry} disabled={!canControl}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={onRetry}
+              disabled={!canControl || cooldownSeconds > 0}
+            >
               Coba lagi
             </Button>
           }
@@ -101,9 +108,11 @@ export function YouTubeResultsSection({
 
       {searching ? <LoadingState label="Mencari di YouTube…" /> : null}
 
-      {!searching && !error && results ? (
+      {!error && results ? (
         results.length === 0 ? (
-          <p className="kk-muted">Tidak ada hasil untuk kata kunci tersebut.</p>
+          !searching ? (
+            <p className="kk-muted">Tidak ada hasil untuk kata kunci tersebut.</p>
+          ) : null
         ) : visibleResults && visibleResults.length > 0 ? (
           <ul className="kk-youtube-results" aria-label="Hasil pencarian YouTube">
             {visibleResults.map((result) => (
@@ -116,11 +125,11 @@ export function YouTubeResultsSection({
               />
             ))}
           </ul>
-        ) : (
+        ) : !searching ? (
           <p className="kk-muted">
             Semua hasil YouTube untuk kata kunci ini sudah tersedia di katalog.
           </p>
-        )
+        ) : null
       ) : null}
     </section>
   );

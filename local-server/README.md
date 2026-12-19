@@ -65,7 +65,10 @@ Seed juga membuat room type `Reguler` (Rp 50.000/jam) & `VIP` (Rp 100.000/jam),
 | `YOUTUBE_SEARCH_URL` (alias `YOUTUBE_SIDECAR_URL`) | URL sidecar pencarian; Compose default `http://youtube-search:8080` |
 | `YOUTUBE_DATA_API_KEY` | API key opsional untuk provider `dataapi`; hanya dari environment, jangan di-commit |
 | `YOUTUBE_STREAM_ENABLED` / `YOUTUBE_STREAM_URL` | proxy sumber playback (tetap nonaktif di Compose) |
-| `YOUTUBE_SIDECAR_TIMEOUT`, `YOUTUBE_SEARCH_CACHE_SECONDS` | timeout sidecar & cache search (default 10 dtk / 60 dtk), berlaku untuk kedua provider |
+| `YOUTUBE_SIDECAR_TIMEOUT` | timeout HTTP Laravel→sidecar (detik), default `14`; mencakup tunggu antrean 2 dtk + percobaan upstream |
+| `YOUTUBE_SEARCH_CACHE_SECONDS` | TTL cache hasil sukses tidak kosong, default `600` detik; key `sha1(lower(trim(q)).'\|'.maxResults)` dipakai bersama semua ruangan |
+| `YOUTUBE_SEARCH_EMPTY_CACHE_SECONDS` | TTL cache hasil sukses kosong, default `30` detik; error tidak pernah di-cache |
+| `YOUTUBE_SEARCH_PER_DEVICE_PER_MINUTE` | batas cache-miss yang memanggil sidecar per perangkat per menit, default `60`; melebihi batas → `429` + `Retry-After` |
 | `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | konfigurasi Reverb server & client |
 | `FRONTEND_URL` | origin webapp Kasir (link tablet; fallback CORS bila `CORS_ALLOWED_ORIGINS` kosong) |
 | `CORS_ALLOWED_ORIGINS` | daftar origin dipisah koma untuk `/api/*` dan `/broadcasting/*`; contoh dev `http://localhost:5174,http://localhost:5175` |
@@ -170,8 +173,14 @@ sync outbox/backoff/license refresh.
 - **YouTube search**: Compose menjalankan service internal `youtube-search`
   (Node + `youtubei.js` pinned) dengan healthcheck; route publik tidak berubah.
   Provider dipilih lewat `YOUTUBE_SEARCH_PROVIDER` (`sidecar` default atau
-  `dataapi` + `YOUTUBE_DATA_API_KEY`). Search disabled/tidak terkonfigurasi →
-  `503 youtube_search_unavailable`, kegagalan upstream → `502 youtube_search_failed`.
+  `dataapi` + `YOUTUBE_DATA_API_KEY`). Hasil sukses di-cache lintas ruangan
+  (tidak kosong 600 dtk, kosong 30 dtk) dan cache hit gratis; hanya cache-miss
+  yang memanggil sidecar yang dibatasi 60/menit per perangkat (`429` +
+  `Retry-After`). Sidecar membatasi percobaan upstream global 60/menit (burst
+  5), menggabungkan pencarian identik, dan mengantrekan maksimal 2 dtk sebelum
+  `429`; `429` sidecar dipetakan ke `429` lokal tanpa cache. Search
+  disabled/tidak terkonfigurasi → `503 youtube_search_unavailable`, kegagalan
+  upstream lain → `502 youtube_search_failed`.
 - **YouTube adaptive mux tidak diimplementasikan**: source membutuhkan sidecar
   (`YOUTUBE_STREAM_ENABLED` + URL). Bila disabled atau respons adaptive → `503
   stream_unavailable`.

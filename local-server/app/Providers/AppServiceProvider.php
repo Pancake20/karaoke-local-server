@@ -63,21 +63,6 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
-        RateLimiter::for('youtube-search', function (Request $request) {
-            $device = $request->attributes->get('device');
-            $key = 'yt-search:'.($device?->id ?? $request->ip());
-
-            return Limit::perMinute(30)->by($key)->response(
-                fn (Request $request, array $headers) => \App\Support\ApiResponse::error(
-                    'too_many_requests',
-                    'Terlalu banyak permintaan pencarian. Coba lagi nanti.',
-                    429,
-                    [],
-                    $request,
-                )->withHeaders($headers)
-            );
-        });
-
         RateLimiter::for('portal', function (Request $request) {
             $user = $request->user();
             $key = $user?->id ?? $request->ip();

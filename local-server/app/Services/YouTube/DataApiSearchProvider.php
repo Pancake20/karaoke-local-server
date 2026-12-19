@@ -15,11 +15,11 @@ class DataApiSearchProvider implements SearchProvider
         return trim((string) config('youtube.data_api_key')) !== '';
     }
 
-    public function search(string $query, int $maxResults): array
+    public function search(string $query, int $maxResults, ?string $deviceKey = null): array
     {
         try {
             $response = Http::acceptJson()
-                ->timeout((int) config('youtube.timeout', 10))
+                ->timeout(max(1, (int) config('youtube.timeout', 14)))
                 ->get(self::ENDPOINT, [
                     'part' => 'snippet',
                     'type' => 'video',

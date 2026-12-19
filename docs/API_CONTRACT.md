@@ -1,15 +1,18 @@
 # Karaoke KiosK — API Contract
 
-**Version:** 1.3.0 (2026-12-18) — additive over 1.2.0 — **FROZEN** (2026-12-11)
+**Version:** 1.5.0 (2026-12-19) — additive over 1.4.0 — **FROZEN** (2026-12-11)
 **Scope:** Central Cloud + Local Server HTTP APIs and Reverb events.
 **Consumers:** `frontend/packages/api-client` (Superadmin, Kasir, Room Client, Tablet) and the public Void landing page (read-only package catalog).
 
 > This contract is frozen. Never change it unilaterally. New needs go to
 > `docs/OPEN_QUESTIONS_BACKEND.md` first and are only merged with frontend
-> sign-off + a version bump. v1.3.0 is an additive minor bump that adds the
-> room catalog endpoint, `QueueItem.channel_title`, and
-> `PlaybackState.duration_seconds` for the 2026-12-18 tablet redesign;
-> existing fields, endpoints, and payload shapes are unchanged.
+> sign-off + a version bump. v1.5.0 is an additive minor bump that documents
+> YouTube search cache TTLs, the per-device cache-miss limit with
+> `429`/`Retry-After`, and the sidecar upstream budget/queue; v1.4.0 added
+> waitress calls, and v1.3.0 added the room catalog endpoint,
+> `QueueItem.channel_title`, and `PlaybackState.duration_seconds` for the
+> 2026-12-18 tablet redesign. Existing fields, endpoints, and payload shapes
+> are unchanged.
 
 ---
 
@@ -721,13 +724,42 @@ device's own room.
 best-effort development search through the internal YouTube.js sidecar. `q` is
 required and limited to 100 characters; `maxResults` defaults to 5. Successful
 responses are a flat array of `{ video_id, title, channel_title,
-thumbnail_url, youtube_url }` objects. Results for a normalized query are
-cached for about 60 seconds. The route requires a paired device token and has
-its own per-device rate limit. Search is disabled unless
-`YOUTUBE_SEARCH_ENABLED=true` and the internal service URL is configured;
-missing configuration returns `503 youtube_search_unavailable`, and upstream
-errors/timeouts return `502 youtube_search_failed`. The provider is unofficial
-and best effort, with no YouTube Data API key.
+thumbnail_url, youtube_url }` objects. Results are cached under a key shared by
+all rooms (`sha1(lower(trim(q)) + "|" + maxResults)`): non-empty successes for
+600 seconds (`YOUTUBE_SEARCH_CACHE_SECONDS`), empty successes for 30 seconds
+(`YOUTUBE_SEARCH_EMPTY_CACHE_SECONDS`); errors and exceptions are never cached.
+Cache hits do not call the sidecar and do not consume the per-device quota.
+
+The route requires a paired device token. Only cache misses that will call the
+sidecar count against the per-device limit, 60 requests/minute by default
+(`YOUTUBE_SEARCH_PER_DEVICE_PER_MINUTE`), replacing the previous route
+throttle. Exceeding it returns `429 too_many_requests` with a `Retry-After`
+header (delta seconds) and a `retry_after` integer in the error payload. The
+general device middleware limit (120 requests/minute) still applies. The local
+server forwards an opaque per-device identifier in an internal header so the
+sidecar can queue fairly; it is not a secret and is never logged.
+
+The sidecar enforces a global upstream search budget (default 60 attempts per
+minute, burst 5; `YOUTUBE_UPSTREAM_PER_MINUTE`, `YOUTUBE_UPSTREAM_BURST`) with
+smooth refill. Every real upstream attempt, including a fresh-session retry or
+a general fallback search, consumes one token. Identical concurrent searches
+(same normalized query and `maxResults`) share one upstream job. A cache-miss
+job that cannot get a token waits up to 2000 ms
+(`YOUTUBE_SEARCH_QUEUE_MAX_WAIT_MS`) and then returns `429` with a
+`Retry-After` header and `{ "error": "rate_limited", "retry_after": <whole
+seconds >= 1> }`. The local server maps that to its own `429 too_many_requests`
+envelope with the same `Retry-After` and `retry_after`, and does not cache it.
+Other upstream errors/timeouts remain `502 youtube_search_failed`; search that
+is disabled or unconfigured remains `503 youtube_search_unavailable`. The
+Laravel→sidecar HTTP timeout (`YOUTUBE_SIDECAR_TIMEOUT`, default 14 seconds)
+covers the queue wait plus upstream attempts.
+
+The provider is unofficial and best effort, with no YouTube Data API key. When
+a typed video search yields no valid video results, the sidecar makes one
+general search without the video type and keeps the same conservative
+playability filter. Playability decisions are cached per `video_id` for 6 hours
+(`YOUTUBE_PLAYABILITY_CACHE_SECONDS`) and only for available/explicitly blocked
+outcomes, never for network errors or timeouts.
 The pinned `youtubei.js` search result does not include player playability or
 embed permission; the sidecar drops results only when an explicit blocked
 player status is present and otherwise leaves playability unknown. Search
@@ -1118,8 +1150,10 @@ license until contact resumes, subject to the existing offline-grace policy.
 
 ## 5. Change control
 
-- This file is versioned `1.4.0`; `1.3.0`, `1.2.0`, `1.1.0`, and `1.0.0`
-  remain frozen, and `1.4.0` is an additive minor bump for waitress calls.
+- This file is versioned `1.5.0`; `1.4.0`, `1.3.0`, `1.2.0`, `1.1.0`, and
+  `1.0.0` remain frozen, and `1.5.0` is an additive minor bump for YouTube
+  search reliability (cache TTLs, per-device cache-miss limit, sidecar
+  upstream budget/queue, and `429`/`Retry-After`).
 - Additions/renames require a documented gap in
   `docs/OPEN_QUESTIONS_BACKEND.md`, frontend agreement, and a version bump.
 - The implementation report records any deviation from the source specs in
@@ -1137,6 +1171,29 @@ license until contact resumes, subject to the existing offline-grace policy.
 ---
 
 ## Changelog
+
+### v1.5.0 — 2026-12-19
+
+- **Clarified (additive):** `GET /api/local/room/youtube/search` caches
+  non-empty successes for 600 seconds and empty successes for 30 seconds under
+  a key shared by all rooms, and never caches errors. Cache hits do not call
+  the sidecar and do not consume quota.
+- **Changed (additive):** the previous route throttle is replaced by a
+  per-device limit on cache misses that actually call the sidecar (default 60
+  requests/minute, `YOUTUBE_SEARCH_PER_DEVICE_PER_MINUTE`). Exceeding it
+  returns the existing `429 too_many_requests` envelope with a `Retry-After`
+  header and `retry_after` seconds in the payload. The general `device`
+  middleware limit (120 requests/minute) is unchanged.
+- **Clarified (additive):** the sidecar enforces a global upstream budget
+  (default 60 attempts/minute, burst 5), singleflights identical concurrent
+  searches, and queues a cache miss for up to 2000 ms before returning
+  `429 { error: "rate_limited", retry_after }` with `Retry-After`. Sidecar
+  `429` maps to the local `429 too_many_requests` envelope and is not cached;
+  other upstream failures remain `502 youtube_search_failed` and
+  disabled/unconfigured search remains `503 youtube_search_unavailable`.
+  Existing endpoints, fields, and success payload shapes are unchanged. Owner
+  request: reliable tablet search without flooding YouTube when many rooms
+  search at once.
 
 ### v1.4.0 — 2026-12-19
 

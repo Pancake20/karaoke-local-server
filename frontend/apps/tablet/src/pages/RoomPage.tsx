@@ -462,12 +462,17 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
                 type="submit"
                 variant="primary"
                 className="kk-topbar-search-submit kk-touch-btn"
-                disabled={!canControl}
+                disabled={!canControl || search.youtube.cooldownSeconds > 0}
               >
                 <SearchIcon />
                 <span>Cari</span>
               </Button>
             </div>
+            {search.youtube.cooldownSeconds > 0 ? (
+              <p className="kk-topbar-search-error" role="status">
+                Coba lagi dalam {search.youtube.cooldownSeconds} detik.
+              </p>
+            ) : null}
             {search.queryError ? (
               <p id={searchErrorId} className="kk-topbar-search-error" role="alert">
                 {search.queryError}
@@ -585,6 +590,7 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
                     excludedVideoIds={search.catalogVideoIds}
                     canControl={canControl}
                     actionBusy={actionBusy}
+                    cooldownSeconds={search.youtube.cooldownSeconds}
                     onAddResult={handleAddResult}
                     onRetry={search.retryYouTube}
                   />

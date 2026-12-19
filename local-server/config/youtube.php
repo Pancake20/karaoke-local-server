@@ -37,9 +37,13 @@ return [
 
     'source_url' => (string) env('YOUTUBE_STREAM_URL', env('YOUTUBE_SIDECAR_URL', '')),
 
-    'timeout' => (int) env('YOUTUBE_SIDECAR_TIMEOUT', 10),
+    'timeout' => (int) env('YOUTUBE_SIDECAR_TIMEOUT', 14),
 
-    'search_cache_seconds' => (int) env('YOUTUBE_SEARCH_CACHE_SECONDS', 60),
+    'search_cache_seconds' => (int) env('YOUTUBE_SEARCH_CACHE_SECONDS', 600),
+
+    'search_empty_cache_seconds' => (int) env('YOUTUBE_SEARCH_EMPTY_CACHE_SECONDS', 30),
+
+    'search_per_device_per_minute' => (int) env('YOUTUBE_SEARCH_PER_DEVICE_PER_MINUTE', 60),
 
     'ffmpeg_path' => (string) env('YOUTUBE_FFMPEG_PATH', '/usr/bin/ffmpeg'),
 

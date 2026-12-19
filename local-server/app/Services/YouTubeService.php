@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Throwable;
 
@@ -31,7 +32,7 @@ class YouTubeService
      *
      * @return array<int, array{video_id:string,title:string,channel_title:string,thumbnail_url:string,youtube_url:string}>
      */
-    public function search(string $query, int $maxResults): array
+    public function search(string $query, int $maxResults, ?string $deviceKey = null): array
     {
         $provider = $this->searchProvider();
 
@@ -41,11 +42,37 @@ class YouTubeService
 
         $normalizedQuery = mb_strtolower(trim($query));
         $cacheKey = 'youtube_search:'.sha1($normalizedQuery.'|'.$maxResults);
-        $cacheSeconds = max(1, (int) config('youtube.search_cache_seconds', 60));
+        $cached = Cache::get($cacheKey);
 
-        return Cache::remember($cacheKey, $cacheSeconds, function () use ($provider, $query, $maxResults) {
-            return $this->normalizeSearchResults($provider->search($query, $maxResults));
-        });
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $this->enforceSearchQuota($deviceKey);
+
+        $results = $this->normalizeSearchResults($provider->search($query, $maxResults, $deviceKey));
+        $cacheSeconds = $results === []
+            ? (int) config('youtube.search_empty_cache_seconds', 30)
+            : (int) config('youtube.search_cache_seconds', 600);
+
+        Cache::put($cacheKey, $results, now()->addSeconds(max(1, $cacheSeconds)));
+
+        return $results;
+    }
+
+    protected function enforceSearchQuota(?string $deviceKey): void
+    {
+        $limit = max(1, (int) config('youtube.search_per_device_per_minute', 60));
+        $key = 'youtube-search:'.(($deviceKey !== null && $deviceKey !== '') ? $deviceKey : 'anonymous');
+
+        if (RateLimiter::tooManyAttempts($key, $limit)) {
+            throw ApiException::tooManyRequests(
+                RateLimiter::availableIn($key),
+                'Terlalu banyak permintaan pencarian. Coba lagi nanti.',
+            );
+        }
+
+        RateLimiter::hit($key, 60);
     }
 
     protected function searchProvider(): ?SearchProvider
@@ -207,7 +234,7 @@ class YouTubeService
     {
         try {
             $response = Http::acceptJson()
-                ->timeout(max(1, (int) config('youtube.timeout', 10)))
+                ->timeout(max(1, (int) config('youtube.timeout', 14)))
                 ->get(rtrim((string) config('youtube.source_url'), '/').'/source/'.$videoId);
         } catch (Throwable) {
             throw $this->sourceUnavailable();

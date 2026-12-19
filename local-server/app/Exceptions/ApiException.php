@@ -11,6 +11,7 @@ class ApiException extends RuntimeException
         string $message,
         public readonly int $status = 422,
         public readonly array $errors = [],
+        public readonly ?int $retryAfter = null,
     ) {
         parent::__construct($message);
     }
@@ -78,5 +79,10 @@ class ApiException extends RuntimeException
     public static function cannotDeleteSelf(): self
     {
         return new self('cannot_delete_self', 'Tidak dapat menghapus akun sendiri.', 422);
+    }
+
+    public static function tooManyRequests(int $retryAfter, string $message = 'Terlalu banyak permintaan. Coba lagi nanti.'): self
+    {
+        return new self('too_many_requests', $message, 429, [], max(1, $retryAfter));
     }
 }

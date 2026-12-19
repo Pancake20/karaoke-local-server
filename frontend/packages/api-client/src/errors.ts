@@ -52,12 +52,46 @@ function normalizeErrors(value: unknown): Record<string, string[]> {
   return result;
 }
 
+export const DEFAULT_RETRY_AFTER_SECONDS = 30;
+
+export type ResponseHeadersLike = Headers | Record<string, string | string[] | null | undefined>;
+
+function readHeader(headers: ResponseHeadersLike | null | undefined, name: string): string | null {
+  if (!headers) return null;
+  if (typeof (headers as Headers).get === 'function') {
+    const value = (headers as Headers).get(name);
+    return value === null || value === undefined ? null : String(value);
+  }
+  const lower = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers as Record<string, unknown>)) {
+    if (key.toLowerCase() !== lower) continue;
+    if (Array.isArray(value)) return value.length > 0 ? String(value[0]) : null;
+    if (value === null || value === undefined) return null;
+    return String(value);
+  }
+  return null;
+}
+
+function parseRetryAfterSeconds(value: unknown): number | null {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value <= 0) return null;
+    return Math.max(1, Math.ceil(value));
+  }
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return Math.max(1, Math.ceil(parsed));
+}
+
 export interface ApiErrorInit {
   status: number;
   message: string;
   code?: string;
   errors?: Record<string, string[]>;
   requestId?: string;
+  retryAfter?: number;
   body?: unknown;
 }
 
@@ -66,6 +100,7 @@ export class ApiError extends Error {
   readonly code: string;
   readonly errors: Record<string, string[]>;
   readonly requestId?: string;
+  readonly retryAfter?: number;
   readonly body?: unknown;
 
   constructor(init: ApiErrorInit) {
@@ -75,6 +110,7 @@ export class ApiError extends Error {
     this.code = init.code ?? defaultCodeForStatus(init.status);
     this.errors = init.errors ?? {};
     this.requestId = init.requestId;
+    this.retryAfter = init.retryAfter;
     this.body = init.body;
     Object.setPrototypeOf(this, ApiError.prototype);
   }
@@ -113,21 +149,47 @@ export class ApiError extends Error {
   }
 }
 
-export function parseApiError(status: number, body: unknown, headerRequestId?: string): ApiError {
+export function parseApiError(
+  status: number,
+  body: unknown,
+  headerRequestIdOrHeaders?: string | ResponseHeadersLike | null,
+  maybeHeaders?: ResponseHeadersLike | null,
+): ApiError {
   let message = defaultMessageForStatus(status);
   let code = defaultCodeForStatus(status);
   let errors: Record<string, string[]> = {};
-  let requestId = headerRequestId;
+  let headerRequestId: string | undefined;
+  let headers: ResponseHeadersLike | undefined;
+
+  if (typeof headerRequestIdOrHeaders === 'string') {
+    headerRequestId = headerRequestIdOrHeaders;
+    headers = maybeHeaders ?? undefined;
+  } else if (headerRequestIdOrHeaders && typeof headerRequestIdOrHeaders === 'object') {
+    headers = headerRequestIdOrHeaders;
+  }
+
+  let requestId =
+    headerRequestId ??
+    readHeader(headers, 'X-Request-Id') ??
+    undefined;
+  let retryAfter = parseRetryAfterSeconds(readHeader(headers, 'Retry-After'));
+  const bodyRetryAfter: unknown[] = [];
 
   if (typeof body === 'string' && body.trim()) {
     message = body.trim();
   } else if (body && typeof body === 'object') {
     const envelope = body as Partial<ApiErrorEnvelope> & {
-      error?: { code?: string; message?: string; details?: Record<string, string[]> };
+      error?: {
+        code?: string;
+        message?: string;
+        details?: Record<string, string[]>;
+        retry_after?: unknown;
+      };
       errors?: Record<string, string[]>;
       message?: string;
       code?: string;
-      meta?: { request_id?: string };
+      retry_after?: unknown;
+      meta?: { request_id?: string; retry_after?: unknown };
     };
     if (typeof envelope.message === 'string' && envelope.message.trim()) {
       message = envelope.message;
@@ -143,9 +205,37 @@ export function parseApiError(status: number, body: unknown, headerRequestId?: s
     if (typeof envelope.meta?.request_id === 'string') {
       requestId = envelope.meta.request_id;
     }
+    bodyRetryAfter.push(
+      envelope.retry_after,
+      envelope.error?.retry_after,
+      envelope.meta?.retry_after,
+      (envelope.errors as Record<string, unknown> | undefined)?.retry_after,
+    );
   }
 
-  return new ApiError({ status, code, message, errors, requestId, body });
+  if (retryAfter === null) {
+    for (const candidate of bodyRetryAfter) {
+      const parsed = parseRetryAfterSeconds(candidate);
+      if (parsed !== null) {
+        retryAfter = parsed;
+        break;
+      }
+    }
+  }
+
+  if (retryAfter === null && status === 429) {
+    retryAfter = DEFAULT_RETRY_AFTER_SECONDS;
+  }
+
+  return new ApiError({
+    status,
+    code,
+    message,
+    errors,
+    requestId,
+    retryAfter: retryAfter ?? undefined,
+    body,
+  });
 }
 
 export function isApiError(error: unknown): error is ApiError {

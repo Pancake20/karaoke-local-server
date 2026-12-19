@@ -33,13 +33,13 @@ final class ApiResponse
         int $status,
         array $errors = [],
         ?Request $request = null,
+        ?int $retryAfter = null,
     ): JsonResponse {
         $request ??= request();
         $requestId = self::requestId($request);
         $serverTime = now()->toIso8601String();
         $errorsObject = (object) $errors;
-
-        return response()->json([
+        $payload = [
             'success' => false,
             'code' => $code,
             'message' => $message,
@@ -53,9 +53,20 @@ final class ApiResponse
                 'request_id' => $requestId,
                 'server_time' => $serverTime,
             ],
-        ], $status, [
+        ];
+        $headers = [
             'X-Request-Id' => $requestId,
             'X-Server-Time' => $serverTime,
-        ]);
+        ];
+
+        if ($retryAfter !== null) {
+            $retryAfter = max(1, $retryAfter);
+            $payload['retry_after'] = $retryAfter;
+            $payload['error']['retry_after'] = $retryAfter;
+            $payload['meta']['retry_after'] = $retryAfter;
+            $headers['Retry-After'] = (string) $retryAfter;
+        }
+
+        return response()->json($payload, $status, $headers);
     }
 }

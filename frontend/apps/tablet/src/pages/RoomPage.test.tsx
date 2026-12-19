@@ -842,6 +842,242 @@ describe('tablet RoomPage', () => {
     expect(api.searchYouTube).not.toHaveBeenCalled();
   });
 
+  it('auto-searches YouTube once after typing idles at three or more characters', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+    vi.mocked(api.searchYouTube).mockResolvedValue([
+      makeYouTubeResult({ title: 'Balon YouTube' }),
+    ]);
+
+    renderPage();
+    await screen.findByText('Sesi aktif');
+
+    const input = screen.getByLabelText('Cari lagu');
+    fireEvent.change(input, { target: { value: 'b' } });
+    fireEvent.change(input, { target: { value: 'ba' } });
+    fireEvent.change(input, { target: { value: 'bal' } });
+    fireEvent.change(input, { target: { value: 'balo' } });
+    fireEvent.change(input, { target: { value: 'balon' } });
+
+    await waitFor(() => expect(api.searchYouTube).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    expect(api.searchYouTube).toHaveBeenCalledWith(
+      'balon',
+      8,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    await screen.findByText('Balon YouTube');
+    const youtubeCalls = vi
+      .mocked(api.getRoomCatalog)
+      .mock.calls.filter(([params]) => params?.q !== undefined);
+    expect(youtubeCalls).toHaveLength(1);
+    expect(youtubeCalls[0]?.[0]?.q).toBe('balon');
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+    });
+    expect(api.searchYouTube).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not auto-search YouTube for fewer than three characters', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+
+    renderPage();
+    await screen.findByText('Sesi aktif');
+
+    fireEvent.change(screen.getByLabelText('Cari lagu'), { target: { value: 'ba' } });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    });
+    expect(api.searchYouTube).not.toHaveBeenCalled();
+  });
+
+  it('does not resend the same normalized query while in flight or after results exist', async () => {
+    const now = Date.now();
+    let resolveSearch!: (value: YouTubeSearchResult[]) => void;
+    const pending = new Promise<YouTubeSearchResult[]>((resolve) => {
+      resolveSearch = resolve;
+    });
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+    vi.mocked(api.searchYouTube).mockReturnValueOnce(pending);
+
+    renderPage();
+    await screen.findByText('Sesi aktif');
+
+    const topbar = document.querySelector('.kk-tablet-topbar') as HTMLElement;
+    const form = within(topbar).getByRole('search');
+    const input = within(topbar).getByLabelText('Cari lagu');
+    const button = within(topbar).getByRole('button', { name: 'Cari' });
+
+    fireEvent.change(input, { target: { value: 'balon' } });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(api.searchYouTube).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      resolveSearch([makeYouTubeResult({ title: 'Balon YouTube' })]);
+    });
+    await screen.findByText('Balon YouTube');
+
+    fireEvent.click(button);
+    fireEvent.submit(form);
+    fireEvent.change(input, { target: { value: '  BALON  ' } });
+    fireEvent.click(button);
+    expect(api.searchYouTube).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a 429 countdown, disables YouTube controls, keeps catalog search working, and re-enables without auto-retry', async () => {
+    const now = Date.now();
+    const cached = makeCatalogItem({ video_id: 'lagu1234567', title: 'Lagu Lain' });
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+    vi.mocked(api.getRoomCatalog).mockImplementation(async (params) =>
+      makeCatalogResponse(params?.q === 'lagu lain' ? [cached] : []),
+    );
+    vi.mocked(api.searchYouTube)
+      .mockRejectedValueOnce(
+        new ApiError({
+          status: 429,
+          code: 'too_many_requests',
+          message: 'Terlalu banyak permintaan pencarian YouTube. Coba lagi sebentar.',
+          retryAfter: 3,
+        }),
+      )
+      .mockResolvedValueOnce([makeYouTubeResult({ title: 'Hasil Setelah Cooldown' })]);
+
+    renderPage();
+    await screen.findByText('Sesi aktif');
+
+    const topbar = document.querySelector('.kk-tablet-topbar') as HTMLElement;
+    const form = within(topbar).getByRole('search');
+    const input = within(topbar).getByLabelText('Cari lagu');
+    const searchButton = within(topbar).getByRole('button', {
+      name: 'Cari',
+    }) as HTMLButtonElement;
+
+    fireEvent.change(input, { target: { value: 'balon' } });
+    fireEvent.click(searchButton);
+
+    const youtubeSection = await screen.findByRole('region', { name: 'Hasil dari YouTube' });
+    const alert = await within(youtubeSection).findByRole('alert');
+    expect(
+      await within(alert).findByText(
+        'Terlalu banyak permintaan pencarian YouTube. Coba lagi sebentar.',
+      ),
+    ).toBeTruthy();
+    const retryButton = within(alert).getByRole('button', {
+      name: 'Coba lagi',
+    }) as HTMLButtonElement;
+    expect(retryButton.disabled).toBe(true);
+    expect(searchButton.disabled).toBe(true);
+    expect(within(topbar).getByText(/Coba lagi dalam [23] detik\./)).toBeTruthy();
+    expect(api.searchYouTube).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(input, { target: { value: 'lagu lain' } });
+    expect(within(topbar).getByText(/Coba lagi dalam [23] detik\./)).toBeTruthy();
+    expect(searchButton.disabled).toBe(true);
+
+    await waitFor(() =>
+      expect(api.getRoomCatalog).toHaveBeenCalledWith(
+        expect.objectContaining({ q: 'lagu lain' }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
+    expect(await screen.findByText('Lagu Lain')).toBeTruthy();
+    expect(searchButton.disabled).toBe(true);
+
+    fireEvent.submit(form);
+    expect(api.searchYouTube).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(searchButton.disabled).toBe(false), { timeout: 5000 });
+    expect(within(topbar).queryByText(/Coba lagi dalam/)).toBeNull();
+    expect(api.searchYouTube).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(searchButton);
+    await waitFor(() => expect(api.searchYouTube).toHaveBeenCalledTimes(2));
+    expect(api.searchYouTube).toHaveBeenLastCalledWith(
+      'lagu lain',
+      8,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(await screen.findByText('Hasil Setelah Cooldown')).toBeTruthy();
+  });
+
+  it('keeps previous YouTube results visible while a new search loads and replaces them on arrival', async () => {
+    const now = Date.now();
+    let resolveSecond!: (value: YouTubeSearchResult[]) => void;
+    const second = new Promise<YouTubeSearchResult[]>((resolve) => {
+      resolveSecond = resolve;
+    });
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+    vi.mocked(api.searchYouTube)
+      .mockResolvedValueOnce([
+        makeYouTubeResult({ video_id: 'old00000001', title: 'Hasil Lama' }),
+      ])
+      .mockReturnValueOnce(second);
+
+    renderPage();
+    await screen.findByText('Sesi aktif');
+
+    const input = screen.getByLabelText('Cari lagu');
+    fireEvent.change(input, { target: { value: 'balon' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cari' }));
+
+    const section = await screen.findByRole('region', { name: 'Hasil dari YouTube' });
+    await within(section).findByText('Hasil Lama');
+
+    fireEvent.change(input, { target: { value: 'balon baru' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cari' }));
+
+    await waitFor(() => expect(api.searchYouTube).toHaveBeenCalledTimes(2));
+    expect((await within(section).findAllByText('Mencari di YouTube…')).length).toBeGreaterThan(0);
+    expect(within(section).getByText('Hasil Lama')).toBeTruthy();
+
+    await act(async () => {
+      resolveSecond([makeYouTubeResult({ video_id: 'new00000002', title: 'Hasil Baru' })]);
+    });
+    expect(await within(section).findByText('Hasil Baru')).toBeTruthy();
+    expect(within(section).queryByText('Hasil Lama')).toBeNull();
+  });
+
+  it('shows the new-query error instead of stale YouTube results when a search fails', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+    vi.mocked(api.searchYouTube)
+      .mockResolvedValueOnce([
+        makeYouTubeResult({ video_id: 'old00000001', title: 'Hasil Lama' }),
+      ])
+      .mockRejectedValueOnce(
+        new ApiError({
+          status: 503,
+          code: 'youtube_search_unavailable',
+          message: 'Layanan pencarian YouTube sedang tidak tersedia.',
+        }),
+      );
+
+    renderPage();
+    await screen.findByText('Sesi aktif');
+
+    const input = screen.getByLabelText('Cari lagu');
+    fireEvent.change(input, { target: { value: 'balon' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cari' }));
+
+    const section = await screen.findByRole('region', { name: 'Hasil dari YouTube' });
+    await within(section).findByText('Hasil Lama');
+
+    fireEvent.change(input, { target: { value: 'balon gagal' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cari' }));
+
+    const alert = await within(section).findByRole('alert');
+    expect(
+      await within(alert).findByText('Layanan pencarian YouTube sedang tidak tersedia.'),
+    ).toBeTruthy();
+    expect(within(section).queryByText('Hasil Lama')).toBeNull();
+    expect(within(section).queryByRole('list', { name: 'Hasil pencarian YouTube' })).toBeNull();
+  });
+
   it('renders the warning banner below the top bar while the timer stays in the top bar', async () => {
     const now = Date.now();
     vi.mocked(api.getRoomState).mockResolvedValue(

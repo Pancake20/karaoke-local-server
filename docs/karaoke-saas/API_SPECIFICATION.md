@@ -21,6 +21,11 @@
   - `POST /api/local/room/queue`: Tambah URL YouTube ke antrean.
   - `DELETE /api/local/room/queue/{item_id}`: Hapus lagu dari antrean.
   - `POST /api/local/room/playback`: Kirim perintah (`play`, `pause`, `skip`, `volume`) yang di-broadcast via Laravel Reverb.
+- **Pencarian YouTube (Tablet):**
+  - `GET /api/local/room/youtube/search?q=&maxResults=`: Pencarian kata kunci lewat sidecar internal; respons sukses berupa array flat `{ video_id, title, channel_title, thumbnail_url, youtube_url }`.
+  - Cache lintas ruangan: hasil sukses tidak kosong 600 detik (`YOUTUBE_SEARCH_CACHE_SECONDS`), hasil sukses kosong 30 detik (`YOUTUBE_SEARCH_EMPTY_CACHE_SECONDS`); error tidak di-cache; cache hit tidak memakai kuota perangkat.
+  - Kuota per perangkat hanya untuk cache-miss yang memanggil sidecar: default 60/menit (`YOUTUBE_SEARCH_PER_DEVICE_PER_MINUTE`); melebihi batas → `429 too_many_requests` dengan header `Retry-After` dan `retry_after` detik di payload.
+  - Sidecar membatasi percobaan upstream global (default 60/menit, burst 5), menggabungkan pencarian identik yang bersamaan, dan mengantrekan cache-miss maksimal 2000 ms sebelum `429`; `429` sidecar dipetakan ke `429` lokal dan tidak di-cache. Kegagalan upstream lain → `502 youtube_search_failed`; nonaktif/tidak terkonfigurasi → `503 youtube_search_unavailable`.
 - **Waitress Call (Tablet & Portal Kasir/Owner):**
   - `POST /api/local/room/waitress-calls`: Device token tipe `tablet` (bukan `room_client`) dengan sesi aktif dan tablet tidak terkunci memanggil waitress; idempoten 200 bila panggilan `pending` sudah ada (`already_pending: true`), 201 untuk panggilan baru; satu `pending` per ruangan.
   - `GET /api/local/waitress-calls?status=pending|resolved|all`: Owner/Kasir melihat daftar panggilan (default `pending`).

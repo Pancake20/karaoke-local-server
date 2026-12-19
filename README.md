@@ -15,7 +15,7 @@ repo ini.
 | `frontend/` | npm workspaces webapp browser: `apps/tablet` (`/tablet/`) dan `apps/cashier` (`/cashier/`) + `packages/shared`, `packages/api-client`, `packages/ui`. |
 | `deploy/local/` | Stack produksi local-only: `docker-compose.yml`, `install.sh` satu perintah, `firewall.sh` (ufw/firewalld + `DOCKER-USER`), `nginx.conf`, `web.Dockerfile`, `.env.site.example`. |
 | `electron/` | Room Client Electron standalone — pairing, kiosk fullscreen, pemutar video lokal, auto-recovery; target rilis Linux `.AppImage` dan Windows x64 portable `.exe`. |
-| `youtube-sidecar/` | Sidecar internal pencarian YouTube (Node + `youtubei.js` pinned) untuk service Compose `youtube-search`. |
+| `youtube-sidecar/` | Sidecar internal pencarian YouTube (Node + `youtubei.js` pinned) untuk service Compose `youtube-search`, dengan anggaran upstream global + antrean adil per perangkat. |
 | `infra/docker/` | Dockerfile yang dipakai Compose lokal: `php/local.Dockerfile` dan `youtube-sidecar/Dockerfile`. |
 | `docs/karaoke-saas/` | PRD, MVP scope, acceptance criteria, panduan instalasi site, arsitektur, dan kontrak API. |
 

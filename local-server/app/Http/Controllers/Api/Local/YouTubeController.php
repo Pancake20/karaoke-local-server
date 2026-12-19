@@ -36,7 +36,11 @@ class YouTubeController extends Controller
             return response()->json([]);
         }
 
-        $results = $this->youtube->search($query, (int) ($data['maxResults'] ?? 5));
+        $deviceKey = $device instanceof Device
+            ? hash('sha256', 'youtube-search-device|'.$device->id)
+            : null;
+
+        $results = $this->youtube->search($query, (int) ($data['maxResults'] ?? 5), $deviceKey);
 
         return response()->json($results);
     }

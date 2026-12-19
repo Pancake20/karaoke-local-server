@@ -57,7 +57,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (ApiException $e, Request $request) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->errors, $request);
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->errors, $request, $e->retryAfter);
         });
 
         $exceptions->render(function (ValidationException $e, Request $request) use ($wantsApi) {
@@ -127,7 +127,16 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            return ApiResponse::error('too_many_requests', 'Terlalu banyak permintaan. Coba lagi nanti.', 429, [], $request);
+            $retryAfter = null;
+
+            foreach ($e->getHeaders() as $name => $value) {
+                if (strtolower((string) $name) === 'retry-after' && is_numeric($value)) {
+                    $retryAfter = max(1, (int) ceil((float) $value));
+                    break;
+                }
+            }
+
+            return ApiResponse::error('too_many_requests', 'Terlalu banyak permintaan. Coba lagi nanti.', 429, [], $request, $retryAfter);
         });
 
         $exceptions->render(function (Throwable $e, Request $request) use ($wantsApi) {

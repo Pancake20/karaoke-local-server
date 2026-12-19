@@ -13,5 +13,5 @@ interface SearchProvider
      *
      * @throws ApiException
      */
-    public function search(string $query, int $maxResults): array;
+    public function search(string $query, int $maxResults, ?string $deviceKey = null): array;
 }

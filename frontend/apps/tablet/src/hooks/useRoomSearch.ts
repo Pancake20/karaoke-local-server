@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { errorMessage } from '@karaoke/api-client';
+import { ApiError, DEFAULT_RETRY_AFTER_SECONDS, errorMessage } from '@karaoke/api-client';
 import { validateYouTubeQuery } from '@karaoke/shared';
 import type {
   RoomCatalogItem,
@@ -12,7 +12,30 @@ import { isAbortError } from '../errors';
 
 const PER_PAGE = 24;
 const SEARCH_DEBOUNCE_MS = 300;
+const YOUTUBE_AUTO_SEARCH_IDLE_MS = 1000;
+const YOUTUBE_AUTO_MIN_LENGTH = 3;
 const YOUTUBE_RESULT_LIMIT = 8;
+
+function normalizeQueryKey(query: string): string {
+  return query.trim().toLowerCase();
+}
+
+function isRateLimitError(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.status === 429 || error.code === 'too_many_requests')
+  );
+}
+
+function retryAfterSecondsFor(error: unknown): number {
+  if (
+    error instanceof ApiError &&
+    typeof error.retryAfter === 'number' &&
+    Number.isFinite(error.retryAfter)
+  ) {
+    return Math.max(1, Math.ceil(error.retryAfter));
+  }
+  return DEFAULT_RETRY_AFTER_SECONDS;
+}
 
 export interface UseRoomSearchOptions {
   ready: boolean;
@@ -29,6 +52,7 @@ export function useRoomSearch({
 }: UseRoomSearchOptions) {
   const [input, setInputState] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [idleQuery, setIdleQuery] = useState('');
   const [queryError, setQueryError] = useState<string | undefined>(undefined);
   const [sort, setSort] = useState<RoomCatalogSort>('recent');
 
@@ -46,7 +70,14 @@ export function useRoomSearch({
   const [youtubeSearching, setYoutubeSearching] = useState(false);
   const [youtubeError, setYoutubeError] = useState<string | null>(null);
   const [youtubeForQuery, setYoutubeForQuery] = useState<string | null>(null);
+  const [youtubeCooldownUntil, setYoutubeCooldownUntil] = useState<number | null>(null);
+  const [youtubeCooldownSeconds, setYoutubeCooldownSeconds] = useState(0);
   const youtubeAbortRef = useRef<AbortController | null>(null);
+  const youtubeInFlightRef = useRef<string | null>(null);
+  const youtubeResultsQueryRef = useRef<string | null>(null);
+  const youtubeAutoAttemptedRef = useRef<Set<string>>(new Set());
+  const youtubeCooldownUntilRef = useRef<number | null>(null);
+  const inputTrimmedRef = useRef('');
 
   const authRef = useRef(onAuthFailure);
   useEffect(() => {
@@ -56,6 +87,8 @@ export function useRoomSearch({
   const resetYouTube = useCallback(() => {
     youtubeAbortRef.current?.abort();
     youtubeAbortRef.current = null;
+    youtubeInFlightRef.current = null;
+    youtubeResultsQueryRef.current = null;
     setYoutubeSearching(false);
     setYoutubeResults(null);
     setYoutubeError(null);
@@ -67,14 +100,31 @@ export function useRoomSearch({
       setInputState(value);
       setQueryError(undefined);
       const trimmed = value.trim();
+      const previousTrimmed = inputTrimmedRef.current;
+      inputTrimmedRef.current = trimmed;
+
       if (trimmed === '') {
         resetYouTube();
         setDebouncedQuery('');
+        setIdleQuery('');
         return;
       }
-      if (youtubeForQuery !== null && youtubeForQuery !== trimmed) resetYouTube();
+
+      if (previousTrimmed === trimmed) return;
+
+      // Supersede any in-flight YouTube request for the previous query while
+      // keeping previously loaded results visible until the new query resolves.
+      if (youtubeInFlightRef.current !== null) {
+        const controller = youtubeAbortRef.current;
+        youtubeAbortRef.current = null;
+        youtubeInFlightRef.current = null;
+        controller?.abort();
+        setYoutubeSearching(false);
+      }
+      setYoutubeError(null);
+      setYoutubeForQuery(null);
     },
-    [resetYouTube, youtubeForQuery],
+    [resetYouTube],
   );
 
   useEffect(() => {
@@ -84,8 +134,29 @@ export function useRoomSearch({
   }, [input]);
 
   useEffect(() => {
-    if (youtubeForQuery !== null && youtubeForQuery !== debouncedQuery) resetYouTube();
-  }, [debouncedQuery, youtubeForQuery, resetYouTube]);
+    const trimmed = input.trim();
+    if (trimmed === '') {
+      setIdleQuery('');
+      return;
+    }
+    const timer = setTimeout(() => setIdleQuery(trimmed), YOUTUBE_AUTO_SEARCH_IDLE_MS);
+    return () => clearTimeout(timer);
+  }, [input]);
+
+  useEffect(() => {
+    if (youtubeCooldownUntil === null) return;
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((youtubeCooldownUntil - Date.now()) / 1000));
+      setYoutubeCooldownSeconds(remaining);
+      if (remaining <= 0) {
+        youtubeCooldownUntilRef.current = null;
+        setYoutubeCooldownUntil(null);
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [youtubeCooldownUntil]);
 
   const loadCatalog = useCallback(
     async (
@@ -151,31 +222,53 @@ export function useRoomSearch({
   const runYouTubeSearch = useCallback(
     async (rawQuery: string) => {
       const query = rawQuery.trim();
-      if (!canControl || !hasActiveSession) return;
+      if (!ready || !canControl || !hasActiveSession) return;
       if (Object.keys(validateYouTubeQuery(query)).length > 0) return;
+
+      const key = normalizeQueryKey(query);
+      youtubeAutoAttemptedRef.current.add(key);
+
+      const cooldownUntil = youtubeCooldownUntilRef.current;
+      if (cooldownUntil !== null && Date.now() < cooldownUntil) return;
+      if (youtubeInFlightRef.current === key) return;
+      if (youtubeResultsQueryRef.current === key) return;
 
       youtubeAbortRef.current?.abort();
       const controller = new AbortController();
       youtubeAbortRef.current = controller;
+      youtubeInFlightRef.current = key;
       setYoutubeForQuery(query);
       setYoutubeSearching(true);
       setYoutubeError(null);
-      setYoutubeResults(null);
 
       try {
         const found = await api.searchYouTube(query, YOUTUBE_RESULT_LIMIT, {
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
+        youtubeResultsQueryRef.current = key;
         setYoutubeResults(found);
       } catch (caught) {
         if (controller.signal.aborted || isAbortError(caught)) return;
-        if (!authRef.current(caught)) setYoutubeError(errorMessage(caught));
+        youtubeResultsQueryRef.current = null;
+        setYoutubeResults(null);
+        if (authRef.current(caught)) return;
+        if (isRateLimitError(caught)) {
+          const seconds = retryAfterSecondsFor(caught);
+          const until = Date.now() + seconds * 1000;
+          youtubeCooldownUntilRef.current = until;
+          setYoutubeCooldownUntil(until);
+          setYoutubeCooldownSeconds(seconds);
+        }
+        setYoutubeError(errorMessage(caught));
       } finally {
-        if (youtubeAbortRef.current === controller) setYoutubeSearching(false);
+        if (youtubeAbortRef.current === controller) {
+          youtubeInFlightRef.current = null;
+          setYoutubeSearching(false);
+        }
       }
     },
-    [canControl, hasActiveSession],
+    [ready, canControl, hasActiveSession],
   );
 
   const submit = useCallback(() => {
@@ -185,36 +278,42 @@ export function useRoomSearch({
 
     const query = input.trim();
     setDebouncedQuery(query);
-    if (!canControl || !hasActiveSession) return;
     void runYouTubeSearch(query);
-  }, [input, canControl, hasActiveSession, runYouTubeSearch]);
-
-  const debouncedQueryValid = useMemo(
-    () =>
-      debouncedQuery !== '' && Object.keys(validateYouTubeQuery(debouncedQuery)).length === 0,
-    [debouncedQuery],
-  );
+  }, [input, runYouTubeSearch]);
 
   useEffect(() => {
     if (!ready || !canControl || !hasActiveSession) return;
-    if (!debouncedQueryValid) return;
+    const query = idleQuery.trim();
+    if (query.length < YOUTUBE_AUTO_MIN_LENGTH) return;
+    if (Object.keys(validateYouTubeQuery(query)).length > 0) return;
+    if (debouncedQuery.trim() !== query) return;
     if (catalogLoading || catalogError) return;
-    if (catalogResultQuery !== debouncedQuery) return;
+    if (catalogResultQuery !== query) return;
     if (catalogItems.length > 0) return;
-    if (youtubeSearching || youtubeForQuery !== null) return;
-    void runYouTubeSearch(debouncedQuery);
+
+    const key = normalizeQueryKey(query);
+    if (youtubeAutoAttemptedRef.current.has(key)) return;
+    if (youtubeInFlightRef.current === key) return;
+    if (youtubeResultsQueryRef.current === key) return;
+
+    const cooldownUntil = youtubeCooldownUntilRef.current;
+    if (cooldownUntil !== null && Date.now() < cooldownUntil) {
+      // Do not auto-retry once the cooldown expires.
+      youtubeAutoAttemptedRef.current.add(key);
+      return;
+    }
+
+    void runYouTubeSearch(query);
   }, [
     ready,
     canControl,
     hasActiveSession,
+    idleQuery,
     debouncedQuery,
-    debouncedQueryValid,
     catalogLoading,
     catalogError,
     catalogResultQuery,
     catalogItems.length,
-    youtubeSearching,
-    youtubeForQuery,
     runYouTubeSearch,
   ]);
 
@@ -229,23 +328,15 @@ export function useRoomSearch({
   const loadMore = useCallback(() => {
     if (catalogLoading || catalogLoadingMore || !catalogMeta?.has_more) return;
     void loadCatalog(catalogPage + 1, debouncedQuery, sort, true);
-  }, [
-    catalogLoading,
-    catalogLoadingMore,
-    catalogMeta,
-    catalogPage,
-    debouncedQuery,
-    sort,
-    loadCatalog,
-  ]);
+  }, [catalogLoading, catalogLoadingMore, catalogMeta, catalogPage, debouncedQuery, sort, loadCatalog]);
 
   const retryCatalog = useCallback(() => {
     void loadCatalog(1, debouncedQuery, sort, false);
   }, [loadCatalog, debouncedQuery, sort]);
 
   const retryYouTube = useCallback(() => {
-    void runYouTubeSearch(debouncedQuery);
-  }, [runYouTubeSearch, debouncedQuery]);
+    void runYouTubeSearch(youtubeForQuery ?? debouncedQuery);
+  }, [runYouTubeSearch, youtubeForQuery, debouncedQuery]);
 
   const catalogVideoIds = useMemo(
     () => new Set(catalogItems.map((item) => item.video_id)),
@@ -273,6 +364,7 @@ export function useRoomSearch({
       results: youtubeResults,
       searching: youtubeSearching,
       error: youtubeError,
+      cooldownSeconds: youtubeCooldownSeconds,
       visible:
         youtubeForQuery !== null ||
         youtubeSearching ||

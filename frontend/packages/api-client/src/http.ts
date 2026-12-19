@@ -30,6 +30,7 @@ export interface HttpResponse<T> {
   status: number;
   requestId: string;
   serverTime: string | null;
+  headers: Headers;
 }
 
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -161,7 +162,7 @@ export class HttpClient {
       }
 
       if (!response.ok) {
-        throw parseApiError(response.status, parsed, headerRequestId);
+        throw parseApiError(response.status, parsed, headerRequestId, response.headers);
       }
 
       return {
@@ -169,6 +170,7 @@ export class HttpClient {
         status: response.status,
         requestId: headerRequestId,
         serverTime,
+        headers: response.headers,
       };
     } catch (error) {
       if (error instanceof ApiError) throw error;

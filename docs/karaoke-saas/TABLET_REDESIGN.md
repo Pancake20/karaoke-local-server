@@ -105,10 +105,25 @@ types/client, and the additive Local Server catalog endpoint.
 - **YouTube trigger:** `GET /room/youtube/search` (limit 8, `AbortController`,
   aborting superseded requests) is called only on (a) explicit submit (Enter /
   "Cari") with a query valid per `validateYouTubeQuery` (non-empty trimmed,
-  ≤100 chars) while an active session exists, or (b) automatically when the
-  catalog query returns 0 results and an active session exists (valid query,
-  not already searching). No YouTube request for empty/invalid queries or
-  without an active session; 401/403 still route to `onAuthFailure`.
+  ≤100 chars) while an active session exists, or (b) automatically after the
+  typing idle window (~1 s, single 800–1000 ms constant) when the query has at
+  least 3 characters, an active session exists, tablet controls are ready
+  (`canControl`), and the catalog result set for that query is empty. Automatic
+  search runs at most once per keyword. A submit does not resend when the same
+  normalized query is already in flight or already has results, and duplicate
+  clicks never duplicate the request. No YouTube request for empty/invalid
+  queries or without an active session; 401/403 still route to
+  `onAuthFailure`.
+- **Rate limit (429):** the client reads `Retry-After` from the response header,
+  falling back to `retry_after` in the error payload and then to a safe default.
+  A visible seconds countdown is shown and the YouTube "Cari"/"Coba lagi"
+  controls stay disabled until it reaches 0, then re-enable; there is no
+  automatic retry when the cooldown ends. Catalog search and YouTube cache hits
+  keep working during the cooldown.
+- **Refresh & failure:** previous YouTube results stay visible while a refresh
+  is loading and are replaced when the new results arrive. If the new query
+  fails, the YouTube section shows a clear error state instead of presenting the
+  old query's results as results for the new query.
 - **YouTube section:** titled "Hasil dari YouTube" below catalog results. Loading
   ("Mencari di YouTube…") applies only to this section; errors (503
   `youtube_search_unavailable`, 502, 429, network) render inline in this section

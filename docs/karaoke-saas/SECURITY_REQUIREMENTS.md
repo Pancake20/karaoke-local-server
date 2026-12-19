@@ -23,3 +23,10 @@
    - Panggilan waitress hanya dapat dibuat oleh device token bertipe `tablet` yang terikat pada ruangan dengan sesi aktif dan tidak terkunci; token `room_client` ditolak `403`.
    - Hanya pengguna portal aktif (owner/kasir) yang dapat membaca daftar dan menyelesaikan panggilan; token perangkat ditolak `401` pada endpoint portal dan channel realtime `private-site.waitress`.
    - Satu panggilan `pending` per ruangan ditegakkan constraint database; penyelesaian bersifat atomik (first resolution wins) dan tercatat di audit (`waitress.called`, `waitress.resolved`) beserta actor device/user, ruangan, sesi, dan panggilan.
+
+8. **Perlindungan Pencarian YouTube & Logging (2026-12-19):**
+   - Pencarian YouTube tetap memerlukan device token dan sesi ruangan aktif; cache lintas ruangan hanya menyimpan hasil sukses (tidak kosong 600 detik, kosong 30 detik) dan **tidak pernah** menyimpan error/exception.
+   - Kuota per perangkat hanya dihitung untuk cache-miss yang benar-benar memanggil sidecar; respons `429` wajib menyertakan header `Retry-After` dan `retry_after` detik agar klien tidak melakukan retry agresif. Batas middleware `device` 120/menit tetap berlaku.
+   - Sidecar hanya dapat diakses di jaringan internal container (tanpa port host). Anggaran upstream global, antrean tunggu terbatas, singleflight, dan pembatasan satu job menunggu per perangkat mencegah satu perangkat memonopoli kapasitas.
+   - Identifier perangkat yang dikirim ke sidecar adalah nilai opaque internal, bukan rahasia dan bukan kredensial; header internal ini tidak boleh dipakai untuk otorisasi.
+   - Log pencarian hanya memuat satu baris ringkas per pencarian (query ternormalisasi, jumlah kandidat/hasil, durasi, percobaan upstream, outcome). Cookie, token, session token, signed URL, dan header otorisasi **tidak boleh** dicatat di log.

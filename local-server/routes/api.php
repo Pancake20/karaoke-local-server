@@ -41,7 +41,7 @@ Route::prefix('local')->group(function () {
         Route::delete('queue/{itemId}', [RoomClientController::class, 'removeQueue']);
         Route::post('playback', [RoomClientController::class, 'playback']);
         Route::post('playback/state', [RoomClientController::class, 'playbackState']);
-        Route::get('youtube/search', [YouTubeController::class, 'search'])->middleware('throttle:youtube-search');
+        Route::get('youtube/search', [YouTubeController::class, 'search']);
         Route::get('playback/source/{videoId}', [YouTubeController::class, 'source']);
         Route::post('waitress-calls', [WaitressCallController::class, 'store']);
     });
