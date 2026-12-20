@@ -210,7 +210,18 @@ function renderPage(
   );
 }
 
+async function waitForSearchEnabled(): Promise<HTMLInputElement> {
+  const input = screen.getByLabelText('Cari lagu') as HTMLInputElement;
+  await waitFor(() => expect(input.disabled).toBe(false));
+  return input;
+}
+
+function searchStrip(): HTMLElement {
+  return document.querySelector('.kk-tablet-search-strip') as HTMLElement;
+}
+
 beforeEach(() => {
+  window.localStorage.clear();
   vi.mocked(api.getToken).mockReturnValue(null);
   vi.mocked(api.getRoomCatalog).mockResolvedValue(makeCatalogResponse([]));
   vi.mocked(api.enqueueSong).mockResolvedValue(makeQueueItem(Date.now()));
@@ -233,6 +244,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  window.localStorage.clear();
 });
 
 describe('tablet RoomPage', () => {
@@ -283,8 +295,13 @@ describe('tablet RoomPage', () => {
     const action = within(list).getByRole('button', { name: 'Putar' });
     expect(screen.getByText('Lagu Katalog')).toBeTruthy();
     expect(screen.getByText('Channel A')).toBeTruthy();
-    expect(screen.getByText('Terakhir di Ruang 1')).toBeTruthy();
     expect(screen.getByText('03:20')).toBeTruthy();
+    expect(list.querySelector('img.kk-catalog-cover')).toBeTruthy();
+    expect(action.className).toContain('kk-touch-btn');
+    expect(screen.queryByText('Terakhir di Ruang 1')).toBeNull();
+    expect(screen.queryByText('Belum ada riwayat ruangan')).toBeNull();
+    expect(within(list).queryByText(/diputar/)).toBeNull();
+    expect(within(list).queryByText('Tersimpan')).toBeNull();
 
     fireEvent.click(action);
 
@@ -333,7 +350,7 @@ describe('tablet RoomPage', () => {
     expect(api.sendPlaybackCommand).not.toHaveBeenCalled();
   });
 
-  it('shows the session countdown in the top bar timer notch and opens details on tap', async () => {
+  it('shows only the countdown and status badge in the top bar timer notch', async () => {
     const now = Date.now();
     vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
 
@@ -343,25 +360,17 @@ describe('tablet RoomPage', () => {
     const countdown = await within(topbar).findByTestId('room-countdown');
     await waitFor(() => expect(countdown.textContent).toMatch(/^(59:00|58:59)$/));
 
-    const details = within(topbar).getByTestId('timer-notch-details');
-    expect(details.hidden).toBe(true);
-    const toggle = within(topbar).getByRole('button', { name: /Lihat detail sesi|59:00/ });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.getAttribute('aria-controls')).toBe(details.id);
-
-    fireEvent.click(toggle);
-
-    expect(details.hidden).toBe(false);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(details.textContent).toContain('Paket 60 menit');
-    expect(details.textContent).toContain('tarif');
-
-    fireEvent.click(within(details).getByRole('button', { name: 'Tutup detail sesi' }));
-    expect(details.hidden).toBe(true);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    const notch = topbar.querySelector('.kk-notch') as HTMLElement;
+    expect(within(notch).getByText('Berjalan')).toBeTruthy();
+    expect(within(notch).queryByRole('button')).toBeNull();
+    expect(within(notch).queryByText(/[▲▼×]/)).toBeNull();
+    expect(within(notch).queryByTestId('timer-notch-details')).toBeNull();
+    expect(topbar.querySelector('.kk-notch-details')).toBeNull();
+    expect(topbar.querySelector('.kk-notch-button')).toBeNull();
+    expect(screen.queryByText('Paket 60 menit')).toBeNull();
   });
 
-  it('opens and closes the queue overlay panel', async () => {
+  it('opens and closes the queue overlay panel from the right-side handle only', async () => {
     const now = Date.now();
     vi.mocked(api.getRoomState).mockResolvedValue({
       ...makeRoomState(now, 0),
@@ -376,9 +385,11 @@ describe('tablet RoomPage', () => {
     const panel = screen.getByLabelText('Antrean Lagu');
     expect(panel.getAttribute('aria-hidden')).toBe('true');
 
-    const toggle = await screen.findByRole('button', { name: 'Antrean (1 lagu)' });
+    const topbar = document.querySelector('.kk-tablet-topbar') as HTMLElement;
+    expect(within(topbar).queryByRole('button', { name: /Antrean/ })).toBeNull();
+    expect(document.querySelector('.kk-queue-toggle')).toBeNull();
+
     const handle = screen.getByRole('button', { name: 'Buka antrean (1 lagu)' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(handle.getAttribute('aria-expanded')).toBe('false');
 
     fireEvent.click(handle);
@@ -386,31 +397,34 @@ describe('tablet RoomPage', () => {
     expect(panel.getAttribute('aria-hidden')).toBe('false');
     expect(screen.getByText('Lagu Antrean')).toBeTruthy();
 
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(panel.getAttribute('aria-hidden')).toBe('true');
-
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Tutup antrean' }));
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(handle.getAttribute('aria-expanded')).toBe('false');
     expect(panel.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('shows Terputus without a token and refreshes state on tap', async () => {
+  it('shows Terputus as a dot-only button without visible text and refreshes state on tap', async () => {
     const now = Date.now();
     vi.mocked(api.getRoomState).mockResolvedValue(makeRoomState(now, 0));
 
     renderPage();
 
     const status = await screen.findByRole('button', { name: 'Terputus' });
-    expect(status.textContent).toContain('Terputus');
+    expect(status.textContent).toBe('');
+    expect(status.className).toContain('kk-connection-off');
+    expect(status.querySelector('.kk-connection-dot')?.getAttribute('aria-hidden')).toBe('true');
+    expect(status.getAttribute('data-status')).toBe('stopped');
+    expect(status.getAttribute('title')).toBe('Koneksi terputus. Ketuk untuk mencoba lagi.');
+
+    const topbar = document.querySelector('.kk-tablet-topbar') as HTMLElement;
+    const live = within(topbar).getByRole('status');
+    expect(live.textContent).toBe('Terputus');
+    expect(live.getAttribute('aria-live')).toBe('assertive');
 
     fireEvent.click(status);
     await waitFor(() => expect(api.getRoomState).toHaveBeenCalledTimes(2));
   });
 
-  it('shows Terhubung when realtime connects and restarts realtime on tap', async () => {
+  it('shows Terhubung as a dot-only button when realtime connects and restarts realtime on tap', async () => {
     const now = Date.now();
     vi.mocked(api.getToken).mockReturnValue('device-token');
     vi.mocked(api.getRoomState).mockResolvedValue(makeRoomState(now, 0));
@@ -418,7 +432,14 @@ describe('tablet RoomPage', () => {
     renderPage();
 
     const status = await screen.findByRole('button', { name: 'Terhubung' });
-    expect(status.textContent).toContain('Terhubung');
+    expect(status.textContent).toBe('');
+    expect(status.className).toContain('kk-connection-on');
+    expect(status.getAttribute('data-status')).toBe('connected');
+    expect(status.getAttribute('title')).toBe(
+      'Koneksi realtime aktif. Ketuk untuk menyegarkan.',
+    );
+    const topbar = document.querySelector('.kk-tablet-topbar') as HTMLElement;
+    expect(within(topbar).getByRole('status').textContent).toBe('Terhubung');
     expect(realtimeMock.create).toHaveBeenCalledTimes(1);
 
     fireEvent.click(status);
@@ -508,25 +529,31 @@ describe('tablet RoomPage', () => {
     expect(api.searchYouTube).not.toHaveBeenCalled();
   });
 
-  it('shows only Katalog and Sesi tabs and a single search field in the top bar', async () => {
+  it('renders no tab navigation or sidebar session summary and puts the single search field in its own strip below the top bar', async () => {
     const now = Date.now();
     vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
 
     renderPage();
 
-    const nav = await screen.findByRole('navigation', { name: 'Navigasi tablet' });
-    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Katalog',
-      'Sesi',
-    ]);
-    expect(
-      within(nav).getByRole('button', { name: 'Katalog' }).getAttribute('aria-current'),
-    ).toBe('page');
-    expect(screen.queryByRole('button', { name: 'Temukan Lagu' })).toBeNull();
-
-    await screen.findByText('Sesi aktif');
     const topbar = document.querySelector('.kk-tablet-topbar') as HTMLElement;
-    const searchForm = within(topbar).getByRole('search');
+    const strip = searchStrip();
+    await screen.findByTestId('room-countdown');
+
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sesi' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Katalog' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Temukan Lagu' })).toBeNull();
+    expect(screen.queryByText('Sesi aktif')).toBeNull();
+    expect(screen.queryByText(/lagu di antrean/)).toBeNull();
+    expect(document.querySelector('.kk-tablet-session-brief')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Katalog' })).toBeTruthy();
+
+    expect(within(topbar).queryByRole('search')).toBeNull();
+    expect(
+      topbar.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const searchForm = within(strip).getByRole('search');
     const input = within(searchForm).getByLabelText('Cari lagu') as HTMLInputElement;
     expect(input.type).toBe('search');
     expect(input.placeholder).toBe('Cari lagu, penyanyi, atau kata kunci');
@@ -536,7 +563,7 @@ describe('tablet RoomPage', () => {
     expect(screen.getAllByRole('search')).toHaveLength(1);
   });
 
-  it('switches from Sesi to Katalog, debounces catalog search, and never calls YouTube per keystroke', async () => {
+  it('debounces catalog search from the search strip and never calls YouTube per keystroke', async () => {
     const now = Date.now();
     const item = makeCatalogItem({ video_id: 'balon123456', title: 'Balon Udara' });
     vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
@@ -546,21 +573,10 @@ describe('tablet RoomPage', () => {
 
     renderPage();
 
-    const nav = await screen.findByRole('navigation', { name: 'Navigasi tablet' });
-    await screen.findByText('Sesi aktif');
+    const input = await waitForSearchEnabled();
     await waitFor(() => expect(api.getRoomCatalog).toHaveBeenCalledTimes(1));
 
-    fireEvent.click(within(nav).getByRole('button', { name: 'Sesi' }));
-    expect(within(nav).getByRole('button', { name: 'Sesi' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
-
-    const input = screen.getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'balon' } });
-
-    expect(within(nav).getByRole('button', { name: 'Katalog' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
     expect(api.getRoomCatalog).toHaveBeenCalledTimes(1);
 
     await waitFor(() =>
@@ -585,12 +601,12 @@ describe('tablet RoomPage', () => {
     ]);
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
-    const topbar = document.querySelector('.kk-tablet-topbar') as HTMLElement;
-    const input = within(topbar).getByLabelText('Cari lagu');
+    const strip = searchStrip();
+    const input = within(strip).getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'balon' } });
-    fireEvent.click(within(topbar).getByRole('button', { name: 'Cari' }));
+    fireEvent.click(within(strip).getByRole('button', { name: 'Cari' }));
 
     await waitFor(() =>
       expect(api.searchYouTube).toHaveBeenCalledWith(
@@ -605,7 +621,7 @@ describe('tablet RoomPage', () => {
     expect(await screen.findByText('Balon Udara')).toBeTruthy();
 
     fireEvent.change(input, { target: { value: 'balon kedua' } });
-    fireEvent.submit(within(topbar).getByRole('search'));
+    fireEvent.submit(within(strip).getByRole('search'));
 
     await waitFor(() => expect(api.searchYouTube).toHaveBeenCalledTimes(2));
     expect(api.searchYouTube).toHaveBeenLastCalledWith(
@@ -620,7 +636,7 @@ describe('tablet RoomPage', () => {
     vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     fireEvent.change(screen.getByLabelText('Cari lagu'), { target: { value: 'tidak ada' } });
 
@@ -687,7 +703,7 @@ describe('tablet RoomPage', () => {
     vi.mocked(api.searchYouTube).mockResolvedValue([duplicate, fresh]);
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     const input = screen.getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'balon' } });
@@ -701,7 +717,7 @@ describe('tablet RoomPage', () => {
 
     const catalogList = await screen.findByRole('list', { name: 'Daftar katalog lagu' });
     const cachedCard = within(catalogList).getAllByRole('listitem')[0];
-    expect(within(cachedCard).getByText('Tersimpan')).toBeTruthy();
+    expect(within(cachedCard).queryByText('Tersimpan')).toBeNull();
 
     fireEvent.click(within(cachedCard).getByRole('button', { name: 'Antre' }));
     await waitFor(() =>
@@ -740,7 +756,7 @@ describe('tablet RoomPage', () => {
       .mockResolvedValueOnce([makeYouTubeResult({ title: 'Hasil Setelah Coba Lagi' })]);
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     const input = screen.getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'balon' } });
@@ -775,7 +791,7 @@ describe('tablet RoomPage', () => {
     );
 
     renderPage({ onReauthRequired });
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     const input = screen.getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'balon' } });
@@ -800,7 +816,7 @@ describe('tablet RoomPage', () => {
     ]);
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     const input = screen.getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'balon' } });
@@ -831,7 +847,7 @@ describe('tablet RoomPage', () => {
     vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     const input = screen.getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'a'.repeat(101) } });
@@ -850,7 +866,7 @@ describe('tablet RoomPage', () => {
     ]);
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     const input = screen.getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'b' } });
@@ -883,7 +899,7 @@ describe('tablet RoomPage', () => {
     vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     fireEvent.change(screen.getByLabelText('Cari lagu'), { target: { value: 'ba' } });
 
@@ -903,12 +919,12 @@ describe('tablet RoomPage', () => {
     vi.mocked(api.searchYouTube).mockReturnValueOnce(pending);
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
-    const topbar = document.querySelector('.kk-tablet-topbar') as HTMLElement;
-    const form = within(topbar).getByRole('search');
-    const input = within(topbar).getByLabelText('Cari lagu');
-    const button = within(topbar).getByRole('button', { name: 'Cari' });
+    const strip = searchStrip();
+    const form = within(strip).getByRole('search');
+    const input = within(strip).getByLabelText('Cari lagu');
+    const button = within(strip).getByRole('button', { name: 'Cari' });
 
     fireEvent.change(input, { target: { value: 'balon' } });
     fireEvent.click(button);
@@ -948,12 +964,12 @@ describe('tablet RoomPage', () => {
       .mockResolvedValueOnce([makeYouTubeResult({ title: 'Hasil Setelah Cooldown' })]);
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
-    const topbar = document.querySelector('.kk-tablet-topbar') as HTMLElement;
-    const form = within(topbar).getByRole('search');
-    const input = within(topbar).getByLabelText('Cari lagu');
-    const searchButton = within(topbar).getByRole('button', {
+    const strip = searchStrip();
+    const form = within(strip).getByRole('search');
+    const input = within(strip).getByLabelText('Cari lagu');
+    const searchButton = within(strip).getByRole('button', {
       name: 'Cari',
     }) as HTMLButtonElement;
 
@@ -972,11 +988,11 @@ describe('tablet RoomPage', () => {
     }) as HTMLButtonElement;
     expect(retryButton.disabled).toBe(true);
     expect(searchButton.disabled).toBe(true);
-    expect(within(topbar).getByText(/Coba lagi dalam [23] detik\./)).toBeTruthy();
+    expect(within(strip).getByText(/Coba lagi dalam [23] detik\./)).toBeTruthy();
     expect(api.searchYouTube).toHaveBeenCalledTimes(1);
 
     fireEvent.change(input, { target: { value: 'lagu lain' } });
-    expect(within(topbar).getByText(/Coba lagi dalam [23] detik\./)).toBeTruthy();
+    expect(within(strip).getByText(/Coba lagi dalam [23] detik\./)).toBeTruthy();
     expect(searchButton.disabled).toBe(true);
 
     await waitFor(() =>
@@ -992,7 +1008,7 @@ describe('tablet RoomPage', () => {
     expect(api.searchYouTube).toHaveBeenCalledTimes(1);
 
     await waitFor(() => expect(searchButton.disabled).toBe(false), { timeout: 5000 });
-    expect(within(topbar).queryByText(/Coba lagi dalam/)).toBeNull();
+    expect(within(strip).queryByText(/Coba lagi dalam/)).toBeNull();
     expect(api.searchYouTube).toHaveBeenCalledTimes(1);
 
     fireEvent.click(searchButton);
@@ -1019,7 +1035,7 @@ describe('tablet RoomPage', () => {
       .mockReturnValueOnce(second);
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     const input = screen.getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'balon' } });
@@ -1058,7 +1074,7 @@ describe('tablet RoomPage', () => {
       );
 
     renderPage();
-    await screen.findByText('Sesi aktif');
+    await waitForSearchEnabled();
 
     const input = screen.getByLabelText('Cari lagu');
     fireEvent.change(input, { target: { value: 'balon' } });
@@ -1180,5 +1196,154 @@ describe('tablet RoomPage', () => {
     fireEvent.click(trigger);
     expect(screen.queryByText(/Panggil waitress ke Room/)).toBeNull();
     expect(api.callWaitress).not.toHaveBeenCalled();
+  });
+
+  it('blurs the search input on explicit submit (button or Enter) but not on debounced auto search', async () => {
+    const now = Date.now();
+    const item = makeCatalogItem({ video_id: 'balon123456', title: 'Balon Udara' });
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+    vi.mocked(api.getRoomCatalog).mockImplementation(async (params) =>
+      makeCatalogResponse(
+        params?.q && params.q !== 'tidak ada katalog' ? [item] : [],
+      ),
+    );
+    vi.mocked(api.searchYouTube).mockResolvedValue([
+      makeYouTubeResult({ title: 'Balon YouTube' }),
+    ]);
+
+    renderPage();
+    const input = await waitForSearchEnabled();
+    const strip = searchStrip();
+    const form = within(strip).getByRole('search');
+
+    input.focus();
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: 'balon' } });
+    fireEvent.click(within(strip).getByRole('button', { name: 'Cari' }));
+    expect(document.activeElement).not.toBe(input);
+    await waitFor(() => expect(api.searchYouTube).toHaveBeenCalledTimes(1));
+    await screen.findByText('Balon YouTube');
+
+    input.focus();
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: 'balon dua' } });
+    fireEvent.submit(form);
+    expect(document.activeElement).not.toBe(input);
+    await waitFor(() => expect(api.searchYouTube).toHaveBeenCalledTimes(2));
+
+    input.focus();
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: 'tidak ada katalog' } });
+    await waitFor(() => expect(api.searchYouTube).toHaveBeenCalledTimes(3), { timeout: 3000 });
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('does not submit or blur while Enter is pressed during IME composition', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+    vi.mocked(api.getRoomCatalog).mockImplementation(async (params) =>
+      makeCatalogResponse(params?.q === 'balon' ? [makeCatalogItem()] : []),
+    );
+
+    renderPage();
+    const input = await waitForSearchEnabled();
+    input.focus();
+    fireEvent.change(input, { target: { value: 'balon' } });
+
+    expect(fireEvent.keyDown(input, { key: 'Enter', isComposing: true })).toBe(false);
+    expect(fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })).toBe(false);
+    expect(document.activeElement).toBe(input);
+    expect(api.searchYouTube).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true);
+  });
+
+  it('does not render a volume control in the now-playing bar', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+
+    renderPage();
+    await screen.findByTestId('room-countdown');
+
+    const player = screen.getByRole('contentinfo', { name: 'Pemutar lagu' });
+    expect(within(player).queryByRole('slider')).toBeNull();
+    expect(within(player).queryByLabelText('Volume pemutar')).toBeNull();
+    expect(within(player).queryByText('Volume')).toBeNull();
+    expect(within(player).queryByText(/%/)).toBeNull();
+    expect(document.querySelector('.kk-playerbar-volume')).toBeNull();
+  });
+
+  it('collapses and expands the sidebar, persists the state, and condenses its controls to an icon rail', async () => {
+    const now = Date.now();
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+
+    const first = renderPage();
+    const toggle = await screen.findByRole('button', { name: 'Ciutkan sidebar' });
+    const sidebar = document.querySelector('.kk-tablet-sidebar') as HTMLElement;
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-controls')).toBe(sidebar.id);
+    expect(first.container.querySelector('.kk-tablet-app')?.className).not.toContain(
+      'kk-tablet-app-collapsed',
+    );
+    expect(within(sidebar).getByText('Ruang 2')).toBeTruthy();
+    expect(within(sidebar).getByText('Karaoke Harmoni · karaoke-harmoni')).toBeTruthy();
+    expect(within(sidebar).getByText('Tahan lama untuk melepas')).toBeTruthy();
+    const expandedWaitress = within(sidebar).getByRole('button', { name: 'Panggil Waitress' });
+    expect(expandedWaitress.textContent).toBe('Panggil Waitress');
+
+    fireEvent.click(toggle);
+
+    expect(window.localStorage.getItem('kk.tablet.sidebar.collapsed')).toBe('1');
+    expect(first.container.querySelector('.kk-tablet-app')?.className).toContain(
+      'kk-tablet-app-collapsed',
+    );
+    const collapsedToggle = within(sidebar).getByRole('button', { name: 'Buka sidebar' });
+    expect(collapsedToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(collapsedToggle.textContent).toBe('');
+    expect(within(sidebar).queryByText('Ruang 2')).toBeNull();
+    expect(within(sidebar).queryByText('Karaoke Harmoni · karaoke-harmoni')).toBeNull();
+    expect(within(sidebar).queryByText('Tahan lama untuk melepas')).toBeNull();
+    expect(within(sidebar).getByText('R')).toBeTruthy();
+    const identity = within(sidebar).getByRole('button', {
+      name: /Ruang 2\. Tahan lama untuk melepas tablet\./,
+    });
+    expect(identity.getAttribute('title')).toBe('Ruang 2');
+    const waitress = within(sidebar).getByRole('button', { name: 'Panggil Waitress' });
+    expect(waitress.textContent).toBe('');
+    expect(waitress.getAttribute('title')).toBe('Panggil waitress ke ruangan ini.');
+    expect(within(sidebar).queryByText('Panggil Waitress')).toBeNull();
+
+    first.unmount();
+    renderPage();
+    const restoredToggle = await screen.findByRole('button', { name: 'Buka sidebar' });
+    expect(restoredToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.kk-tablet-app')?.className).toContain(
+      'kk-tablet-app-collapsed',
+    );
+  });
+
+  it('keeps the long-press unpair gesture on the collapsed room identity', async () => {
+    const now = Date.now();
+    const onUnpair = vi.fn();
+    window.localStorage.setItem('kk.tablet.sidebar.collapsed', '1');
+    vi.mocked(api.getRoomState).mockResolvedValue(makeActiveRoomState(now));
+
+    renderPage({ onUnpair });
+    const identity = await screen.findByRole('button', {
+      name: /Ruang 2\. Tahan lama untuk melepas tablet\./,
+    });
+    expect(identity.getAttribute('title')).toBe('Ruang 2');
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(identity);
+      act(() => {
+        vi.advanceTimersByTime(800);
+      });
+      expect(screen.getByText('Lepas tablet dari ruangan?')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Lepas Tablet' }));
+      expect(onUnpair).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

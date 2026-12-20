@@ -105,12 +105,15 @@ describe('dashboard operasional modern theme', () => {
     for (const snippet of [
       '--kk-tablet-sidebar: 240px',
       '--kk-tablet-topbar-h: 64px',
+      '--kk-tablet-search-h: 60px',
+      '.kk-tablet-app-collapsed',
       "'sidebar main'",
       "'player player'",
-      "'search timer actions'",
+      "'. timer actions'",
     ]) {
       expect(css).toContain(snippet);
     }
+    expect(css).not.toContain("'search timer actions'");
   });
 
   it('has no em dash in the changed design files', () => {

@@ -7,6 +7,8 @@ use App\Models\Device;
 use App\Models\MediaCacheEntry;
 use App\Models\PlaybackState;
 use App\Models\QueueItem;
+use App\Services\PlaybackService;
+use App\Services\Presented;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -77,7 +79,7 @@ class RoomClientTest extends TestCase
         $response->assertJsonPath('queue', []);
         $response->assertJsonPath('playback.status', 'idle');
         $response->assertJsonPath('playback.current_item', null);
-        $response->assertJsonPath('playback.volume', 70);
+        $response->assertJsonPath('playback.volume', 100);
         $response->assertJsonPath('playback.confirmed_at', null);
         $response->assertJsonPath('tablet_locked', false);
         $response->assertJsonPath('license.status', 'active');
@@ -196,7 +198,7 @@ class RoomClientTest extends TestCase
         $play->assertJsonPath('status', 'playing');
         $play->assertJsonPath('current_item.id', $item1['id']);
         $play->assertJsonPath('position_seconds', 0);
-        $play->assertJsonPath('volume', 70);
+        $play->assertJsonPath('volume', 100);
         $play->assertJsonPath('confirmed_at', null);
         $this->assertStringEndsWith('+07:00', $play->json('updated_at'));
 
@@ -772,6 +774,36 @@ class RoomClientTest extends TestCase
             ->getJson('/api/local/room/playback/source/not-valid');
         $this->assertErrorEnvelope($invalid, 422, 'validation_error');
         $invalid->assertJsonStructure(['errors' => ['video_id']]);
+    }
+
+    public function test_default_playback_volume_is_100_for_new_rooms_and_legacy_fallback(): void
+    {
+        $this->installLicense();
+        $room = $this->makeRoom();
+
+        $state = app(PlaybackService::class)->stateFor($room);
+        $this->assertSame(100, $state->volume);
+        $this->assertSame(100, $state->fresh()->volume);
+
+        $fallback = Presented::playback(null, null);
+        $this->assertSame(100, $fallback['volume']);
+    }
+
+    public function test_playback_volume_data_migration_sets_existing_rows_to_100(): void
+    {
+        $this->installLicense();
+        $room = $this->makeRoom();
+        $state = PlaybackState::create([
+            'room_id' => $room->id,
+            'status' => PlaybackState::STATUS_IDLE,
+            'position_seconds' => 0,
+            'volume' => 70,
+        ]);
+
+        $migration = require database_path('migrations/2026_12_20_090000_set_playback_states_volume_to_100.php');
+        $migration->up();
+
+        $this->assertSame(100, $state->refresh()->volume);
     }
 
     public function test_queue_channel_title_and_cached_duration_are_exposed_additively(): void

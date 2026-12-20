@@ -40,7 +40,7 @@ class PlaybackService
     {
         return PlaybackState::query()->firstOrCreate(
             ['room_id' => $room->id],
-            ['status' => PlaybackState::STATUS_IDLE, 'position_seconds' => 0, 'volume' => 70],
+            ['status' => PlaybackState::STATUS_IDLE, 'position_seconds' => 0, 'volume' => 100],
         );
     }
 

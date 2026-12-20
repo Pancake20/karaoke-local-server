@@ -1,8 +1,6 @@
 import {
   PLAYBACK_PREPARING_LABEL,
   PLAYBACK_STATUS_LABELS,
-  VOLUME_MAX,
-  VOLUME_MIN,
   computeLivePositionSeconds,
   formatCountdown,
   playbackAwaitingConfirmation,
@@ -10,7 +8,7 @@ import {
   youtubeThumbnailUrl,
 } from '@karaoke/shared';
 import type { PlaybackState } from '@karaoke/shared';
-import { Badge, Button, VolumeIcon } from '@karaoke/ui';
+import { Badge, Button } from '@karaoke/ui';
 import { useNow } from '../hooks/useNow';
 
 export interface NowPlayingBarProps {
@@ -18,11 +16,8 @@ export interface NowPlayingBarProps {
   serverTime: string | null;
   canControl: boolean;
   actionBusy: string | null;
-  volume: number;
   onTogglePlay: () => void;
   onSkip: () => void;
-  onVolumeChange: (value: number) => void;
-  onVolumeCommit: () => void;
 }
 
 export function NowPlayingBar({
@@ -30,11 +25,8 @@ export function NowPlayingBar({
   serverTime,
   canControl,
   actionBusy,
-  volume,
   onTogglePlay,
   onSkip,
-  onVolumeChange,
-  onVolumeCommit,
 }: NowPlayingBarProps) {
   const nowMs = useNow();
   const item = playback?.current_item ?? null;
@@ -118,24 +110,6 @@ export function NowPlayingBar({
         >
           Lewati
         </Button>
-      </div>
-
-      <div className="kk-playerbar-volume">
-        <VolumeIcon className="kk-playerbar-volume-icon" />
-        <span className="kk-playerbar-volume-label">Volume</span>
-        <input
-          type="range"
-          min={VOLUME_MIN}
-          max={VOLUME_MAX}
-          step={5}
-          value={volume}
-          aria-label="Volume pemutar"
-          disabled={!canControl || !playback}
-          onChange={(event) => onVolumeChange(Number(event.target.value))}
-          onPointerUp={onVolumeCommit}
-          onKeyUp={onVolumeCommit}
-        />
-        <span className="kk-playerbar-volume-value">{volume}%</span>
       </div>
     </footer>
   );

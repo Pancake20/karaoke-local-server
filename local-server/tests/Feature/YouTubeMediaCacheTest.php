@@ -719,7 +719,7 @@ class YouTubeMediaCacheTest extends TestCase
             'current_item_id' => $item->id,
             'status' => PlaybackState::STATUS_PLAYING,
             'position_seconds' => 0,
-            'volume' => 70,
+            'volume' => 100,
         ]);
     }
 

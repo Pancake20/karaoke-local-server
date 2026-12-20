@@ -156,7 +156,7 @@ final class Presented
                 'status' => PlaybackState::STATUS_IDLE,
                 'current_item' => null,
                 'position_seconds' => 0,
-                'volume' => 70,
+                'volume' => 100,
                 'updated_at' => self::iso(now()),
                 'confirmed_at' => null,
                 'duration_seconds' => null,

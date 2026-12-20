@@ -7,7 +7,6 @@ import {
   buildPlaybackCommand,
   canControlPlayback,
   catalogPlayNow,
-  clampVolume,
   initialRoomViewState,
   isTabletLocked,
   normalizeYouTubeUrl,
@@ -27,6 +26,7 @@ import {
   LoadingState,
   QueueIcon,
   SearchIcon,
+  SidebarToggleIcon,
   WaitressIcon,
   useInterval,
   useToast,
@@ -35,7 +35,6 @@ import { api, env } from '../api';
 import { CatalogTab } from '../components/CatalogTab';
 import { NowPlayingBar } from '../components/NowPlayingBar';
 import { QueuePanel } from '../components/QueuePanel';
-import { SessionTab } from '../components/SessionTab';
 import { SessionWarningBanner, TimerNotch } from '../components/TimerNotch';
 import { YouTubeResultsSection } from '../components/YouTubeResultsSection';
 import { useRoomSearch } from '../hooks/useRoomSearch';
@@ -46,15 +45,24 @@ export interface RoomPageProps {
   onReauthRequired: (message: string) => void;
 }
 
-type TabletTab = 'catalog' | 'session';
-
-const TAB_LABELS: Record<TabletTab, string> = {
-  catalog: 'Katalog',
-  session: 'Sesi',
-};
-
-const TABS: readonly TabletTab[] = ['catalog', 'session'];
+const SIDEBAR_STORAGE_KEY = 'kk.tablet.sidebar.collapsed';
 const LONG_PRESS_MS = 800;
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeSidebarCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+  } catch {
+    // Storage may be blocked (private mode or policy); the toggle still works for this session.
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -80,7 +88,7 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
   const toast = useToast();
   const [view, dispatch] = useReducer(roomViewReducer, initialRoomViewState);
   const roomState = view.roomState;
-  const [tab, setTab] = useState<TabletTab>('catalog');
+  const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
   const [queueOpen, setQueueOpen] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>('stopped');
   const [realtimeKey, setRealtimeKey] = useState(0);
@@ -91,10 +99,11 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
   const [waitressOpen, setWaitressOpen] = useState(false);
   const [waitressBusy, setWaitressBusy] = useState(false);
   const [waitressError, setWaitressError] = useState<string | null>(null);
-  const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
   const searchInputId = useId();
   const searchErrorId = `${searchInputId}-error`;
+  const sidebarId = useId();
 
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTriggered = useRef(false);
 
@@ -169,17 +178,12 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
   const session =
     roomState?.session && roomState.session.status === 'active' ? roomState.session : null;
   const playback = roomState?.playback ?? null;
-  const serverVolume = playback ? clampVolume(playback.volume) : 0;
-  const volume = volumeDraft ?? serverVolume;
-
-  useEffect(() => {
-    setVolumeDraft(null);
-  }, [serverVolume]);
 
   const locked = isTabletLocked(roomState);
   const canControl = canControlPlayback(roomState);
   const queue = roomState ? activeQueue(roomState.queue) : [];
   const roomName = roomState?.room.name ?? deviceSession.roomName;
+  const roomInitial = roomName.trim().charAt(0).toUpperCase() || '?';
   const siteLabel = roomState?.license
     ? `${roomState.license.site_name} · ${roomState.license.site_code}`
     : deviceSession.siteName;
@@ -192,15 +196,24 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
     onAuthFailure: handleAuthFailure,
   });
 
-  const handleSearchInputChange = (value: string) => {
-    if (value.trim() !== '' && tab === 'session') setTab('catalog');
-    search.setInput(value);
+  const toggleSidebar = () => {
+    setCollapsed((previous) => {
+      const next = !previous;
+      writeSidebarCollapsed(next);
+      return next;
+    });
   };
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (tab === 'session' && search.input.trim() !== '') setTab('catalog');
     search.submit();
+    searchInputRef.current?.blur();
+  };
+
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) {
+      event.preventDefault();
+    }
   };
 
   const runControl = useCallback(
@@ -232,22 +245,6 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
   const handleSkip = useCallback(() => {
     void runControl('skip', () => api.sendPlaybackCommand(buildPlaybackCommand('skip')));
   }, [runControl]);
-
-  const commitVolume = useCallback(async () => {
-    if (
-      volumeDraft === null ||
-      volumeDraft === serverVolume ||
-      !canControlPlayback(roomState)
-    ) {
-      setVolumeDraft(null);
-      return;
-    }
-    const value = clampVolume(volumeDraft);
-    const ok = await runControl('volume', () =>
-      api.sendPlaybackCommand(buildPlaybackCommand('volume', { volume: value })),
-    );
-    if (ok) setVolumeDraft(null);
-  }, [volumeDraft, serverVolume, roomState, runControl]);
 
   const handleCatalogAction = useCallback(
     async (item: RoomCatalogItem) => {
@@ -364,14 +361,30 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
     }
   };
 
+  const toggleLabel = collapsed ? 'Buka sidebar' : 'Ciutkan sidebar';
+
   return (
-    <div className="kk-tablet-app">
-      <aside className="kk-tablet-sidebar">
+    <div className={`kk-tablet-app${collapsed ? ' kk-tablet-app-collapsed' : ''}`}>
+      <aside className="kk-tablet-sidebar" id={sidebarId}>
+        <button
+          type="button"
+          className="kk-tablet-sidebar-toggle kk-touch-btn"
+          aria-expanded={!collapsed}
+          aria-controls={sidebarId}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={toggleSidebar}
+        >
+          <SidebarToggleIcon collapsed={collapsed} />
+          {collapsed ? null : <span>Ciutkan</span>}
+        </button>
+
         <div className="kk-tablet-brand">
           <button
             type="button"
             className="kk-tablet-room-identity"
             aria-label={`${roomName}. Tahan lama untuk melepas tablet.`}
+            title={collapsed ? roomName : undefined}
             onPointerDown={startLongPress}
             onPointerUp={cancelLongPress}
             onPointerLeave={cancelLongPress}
@@ -380,27 +393,23 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
             onKeyDown={handleIdentityKeyDown}
             onClick={handleIdentityClick}
           >
-            <span className="kk-tablet-room-name">{roomName}</span>
-            <span className="kk-tablet-room-site">{siteLabel}</span>
+            {collapsed ? (
+              <span className="kk-tablet-room-initial" aria-hidden="true">
+                {roomInitial}
+              </span>
+            ) : (
+              <>
+                <span className="kk-tablet-room-name">{roomName}</span>
+                <span className="kk-tablet-room-site">{siteLabel}</span>
+              </>
+            )}
           </button>
-          <span className="kk-tablet-room-hint" aria-hidden="true">
-            Tahan lama untuk melepas
-          </span>
+          {collapsed ? null : (
+            <span className="kk-tablet-room-hint" aria-hidden="true">
+              Tahan lama untuk melepas
+            </span>
+          )}
         </div>
-
-        <nav className="kk-tablet-nav" aria-label="Navigasi tablet">
-          {TABS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={`kk-tablet-nav-link${tab === key ? ' kk-tablet-nav-link-active' : ''}`}
-              aria-current={tab === key ? 'page' : undefined}
-              onClick={() => setTab(key)}
-            >
-              {TAB_LABELS[key]}
-            </button>
-          ))}
-        </nav>
 
         {session ? (
           <Button
@@ -408,29 +417,54 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
             className="kk-waitress-btn kk-tablet-waitress kk-touch-btn"
             onClick={openWaitressDialog}
             disabled={locked}
-            title={
-              locked ? 'Tablet dikunci oleh kasir.' : 'Panggil waitress ke ruangan ini.'
-            }
+            aria-label="Panggil Waitress"
+            title={locked ? 'Tablet dikunci oleh kasir.' : 'Panggil waitress ke ruangan ini.'}
           >
             <WaitressIcon />
-            <span>Panggil Waitress</span>
+            {collapsed ? null : <span>Panggil Waitress</span>}
           </Button>
         ) : null}
-
-        <div className="kk-tablet-session-brief">
-          <p className="kk-tablet-brief-label">Sesi</p>
-          <p className="kk-tablet-brief-value">
-            {session ? 'Sesi aktif' : 'Belum ada sesi'}
-          </p>
-          <p className="kk-tablet-brief-meta">{queue.length} lagu di antrean</p>
-        </div>
       </aside>
 
       <main className="kk-tablet-main">
         <header className="kk-tablet-topbar">
-          <h1 className="kk-sr-only">{TAB_LABELS[tab]}</h1>
+          <h1 className="kk-sr-only">Katalog</h1>
+          <TimerNotch
+            session={session}
+            remainingSeconds={roomState?.remaining_seconds ?? 0}
+            serverTime={roomState?.server_time ?? null}
+            warningMessage={view.warningMessage}
+          />
+
+          <div className="kk-tablet-topbar-actions">
+            <div
+              className="kk-connection"
+              role="status"
+              aria-live="assertive"
+              aria-atomic="true"
+            >
+              <button
+                type="button"
+                className={`kk-connection-btn${connected ? ' kk-connection-on' : ' kk-connection-off'}`}
+                aria-label={connected ? 'Terhubung' : 'Terputus'}
+                title={
+                  connected
+                    ? 'Koneksi realtime aktif. Ketuk untuk menyegarkan.'
+                    : 'Koneksi terputus. Ketuk untuk mencoba lagi.'
+                }
+                data-status={realtimeStatus}
+                onClick={handleReconnect}
+              >
+                <span className="kk-connection-dot" aria-hidden="true" />
+              </button>
+              <span className="kk-sr-only">{connected ? 'Terhubung' : 'Terputus'}</span>
+            </div>
+          </div>
+        </header>
+
+        <div className="kk-tablet-search-strip">
           <form
-            className="kk-topbar-search"
+            className="kk-search-form"
             role="search"
             aria-label="Pencarian lagu"
             onSubmit={handleSearchSubmit}
@@ -439,14 +473,16 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
             <label className="kk-sr-only" htmlFor={searchInputId}>
               Cari lagu
             </label>
-            <div className="kk-topbar-search-row">
+            <div className="kk-search-row">
               <input
+                ref={searchInputRef}
                 id={searchInputId}
                 type="search"
                 name="q"
-                className="kk-input kk-topbar-search-input"
+                className="kk-input kk-search-input"
                 value={search.input}
-                onChange={(event) => handleSearchInputChange(event.target.value)}
+                onChange={(event) => search.setInput(event.target.value)}
+                onKeyDown={handleSearchKeyDown}
                 placeholder="Cari lagu, penyanyi, atau kata kunci"
                 maxLength={100}
                 enterKeyHint="search"
@@ -461,7 +497,7 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
               <Button
                 type="submit"
                 variant="primary"
-                className="kk-topbar-search-submit kk-touch-btn"
+                className="kk-search-submit kk-touch-btn"
                 disabled={!canControl || search.youtube.cooldownSeconds > 0}
               >
                 <SearchIcon />
@@ -469,102 +505,58 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
               </Button>
             </div>
             {search.youtube.cooldownSeconds > 0 ? (
-              <p className="kk-topbar-search-error" role="status">
+              <p className="kk-search-error" role="status">
                 Coba lagi dalam {search.youtube.cooldownSeconds} detik.
               </p>
             ) : null}
             {search.queryError ? (
-              <p id={searchErrorId} className="kk-topbar-search-error" role="alert">
+              <p id={searchErrorId} className="kk-search-error" role="alert">
                 {search.queryError}
               </p>
             ) : null}
           </form>
+        </div>
 
-          <TimerNotch
+        <div className="kk-tablet-stage">
+          <SessionWarningBanner
             session={session}
             remainingSeconds={roomState?.remaining_seconds ?? 0}
             serverTime={roomState?.server_time ?? null}
             warningMessage={view.warningMessage}
           />
 
-          <div className="kk-tablet-topbar-actions">
-            <div className="kk-connection" role="status" aria-live="polite">
-              <button
-                type="button"
-                className={`kk-connection-btn${connected ? ' kk-connection-on' : ' kk-connection-off'}`}
-                aria-label={connected ? 'Terhubung' : 'Terputus'}
-                title={
-                  connected
-                    ? 'Koneksi realtime aktif. Ketuk untuk menyegarkan.'
-                    : 'Koneksi terputus. Ketuk untuk mencoba lagi.'
-                }
-                data-status={realtimeStatus}
-                onClick={handleReconnect}
-              >
-                <span className="kk-connection-dot" aria-hidden="true" />
-                <span>{connected ? 'Terhubung' : 'Terputus'}</span>
-              </button>
+          {locked ? (
+            <div className="kk-lock-banner" role="status">
+              Tablet dikunci oleh kasir. Kontrol lagu dan antrean dinonaktifkan sementara.
             </div>
-            <Button
-              variant="secondary"
-              className="kk-queue-toggle"
-              aria-label={`Antrean (${queue.length} lagu)`}
-              aria-expanded={queueOpen}
-              aria-controls="kk-queue-panel"
-              onClick={() => setQueueOpen((open) => !open)}
-              onPointerEnter={(event) => {
-                if (event.pointerType === 'mouse') setQueueOpen(true);
-              }}
-            >
-              <QueueIcon />
-              <span>Antrean</span>
-              <span className="kk-nav-badge" aria-hidden="true">
-                {queue.length}
-              </span>
-            </Button>
-          </div>
-        </header>
-
-        <SessionWarningBanner
-          session={session}
-          remainingSeconds={roomState?.remaining_seconds ?? 0}
-          serverTime={roomState?.server_time ?? null}
-          warningMessage={view.warningMessage}
-        />
-
-        {locked ? (
-          <div className="kk-lock-banner" role="status">
-            Tablet dikunci oleh kasir. Kontrol lagu dan antrean dinonaktifkan sementara.
-          </div>
-        ) : null}
-
-        <div className="kk-tablet-content">
-          {loading && !roomState ? <LoadingState label="Memuat status ruangan…" /> : null}
-
-          {loadError && !roomState ? (
-            <Alert
-              tone="danger"
-              title="Gagal memuat status ruangan"
-              actions={
-                <Button size="sm" variant="secondary" onClick={() => void refresh()}>
-                  Coba lagi
-                </Button>
-              }
-            >
-              {errorMessage(loadError)}
-            </Alert>
           ) : null}
 
-          {roomState ? (
-            <>
-              {!locked && !canControl ? (
-                <Alert tone="info" title="Menunggu sesi dimulai">
-                  Minta kasir untuk memulai sesi karaoke di ruangan ini agar Anda dapat mencari
-                  dan memilih lagu.
-                </Alert>
-              ) : null}
+          <div className="kk-tablet-content">
+            {loading && !roomState ? <LoadingState label="Memuat status ruangan…" /> : null}
 
-              {tab === 'catalog' ? (
+            {loadError && !roomState ? (
+              <Alert
+                tone="danger"
+                title="Gagal memuat status ruangan"
+                actions={
+                  <Button size="sm" variant="secondary" onClick={() => void refresh()}>
+                    Coba lagi
+                  </Button>
+                }
+              >
+                {errorMessage(loadError)}
+              </Alert>
+            ) : null}
+
+            {roomState ? (
+              <>
+                {!locked && !canControl ? (
+                  <Alert tone="info" title="Menunggu sesi dimulai">
+                    Minta kasir untuk memulai sesi karaoke di ruangan ini agar Anda dapat mencari
+                    dan memilih lagu.
+                  </Alert>
+                ) : null}
+
                 <div className="kk-tab-panel">
                   <CatalogTab
                     query={search.debouncedQuery}
@@ -595,45 +587,35 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
                     onRetry={search.retryYouTube}
                   />
                 </div>
-              ) : null}
+              </>
+            ) : null}
+          </div>
 
-              {tab === 'session' ? (
-                <SessionTab
-                  session={session}
-                  remainingSeconds={roomState.remaining_seconds}
-                  serverTime={roomState.server_time}
-                  warningMessage={view.warningMessage}
-                  locked={locked}
-                />
-              ) : null}
-            </>
-          ) : null}
+          <QueuePanel
+            open={queueOpen}
+            onOpenChange={setQueueOpen}
+            items={queue}
+            playback={playback}
+            canControl={canControl}
+            actionBusy={actionBusy}
+            onRemove={handleRemoveItem}
+          />
+
+          <button
+            type="button"
+            className="kk-queue-handle"
+            aria-label={`Buka antrean (${queue.length} lagu)`}
+            aria-expanded={queueOpen}
+            aria-controls="kk-queue-panel"
+            onClick={() => setQueueOpen((open) => !open)}
+            onPointerEnter={(event) => {
+              if (event.pointerType === 'mouse') setQueueOpen(true);
+            }}
+          >
+            <QueueIcon />
+            <span className="kk-queue-handle-count">{queue.length}</span>
+          </button>
         </div>
-
-        <QueuePanel
-          open={queueOpen}
-          onOpenChange={setQueueOpen}
-          items={queue}
-          playback={playback}
-          canControl={canControl}
-          actionBusy={actionBusy}
-          onRemove={handleRemoveItem}
-        />
-
-        <button
-          type="button"
-          className="kk-queue-handle"
-          aria-label={`Buka antrean (${queue.length} lagu)`}
-          aria-expanded={queueOpen}
-          aria-controls="kk-queue-panel"
-          onClick={() => setQueueOpen((open) => !open)}
-          onPointerEnter={(event) => {
-            if (event.pointerType === 'mouse') setQueueOpen(true);
-          }}
-        >
-          <QueueIcon />
-          <span className="kk-queue-handle-count">{queue.length}</span>
-        </button>
       </main>
 
       <NowPlayingBar
@@ -641,11 +623,8 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
         serverTime={roomState?.server_time ?? null}
         canControl={canControl}
         actionBusy={actionBusy}
-        volume={volume}
         onTogglePlay={handleTogglePlay}
         onSkip={handleSkip}
-        onVolumeChange={setVolumeDraft}
-        onVolumeCommit={() => void commitVolume()}
       />
 
       <ConfirmDialog

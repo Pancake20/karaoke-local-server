@@ -14,7 +14,6 @@ import type {
 } from '@karaoke/shared';
 import {
   Alert,
-  Badge,
   Button,
   EmptyState,
   LoadingState,
@@ -61,8 +60,7 @@ const CatalogCard = memo(function CatalogCard({
   const actionLabel = playNow ? 'Putar' : 'Antre';
   const channel = item.channel_title.trim() || 'Channel tidak diketahui';
   const duration =
-    item.duration_seconds !== null ? formatCountdown(item.duration_seconds) : '—';
-  const origin = item.room_name ? `Terakhir di ${item.room_name}` : 'Belum ada riwayat ruangan';
+    item.duration_seconds !== null ? formatCountdown(item.duration_seconds) : null;
 
   return (
     <li className="kk-catalog-card">
@@ -76,21 +74,18 @@ const CatalogCard = memo(function CatalogCard({
           loading="lazy"
           decoding="async"
         />
-        <span className="kk-catalog-stored">
-          <Badge tone="success">Tersimpan</Badge>
-        </span>
-        <span className="kk-catalog-duration" aria-label={`Durasi ${duration}`}>
-          {duration}
-        </span>
+        {duration ? (
+          <span className="kk-catalog-duration" aria-label={`Durasi ${duration}`}>
+            {duration}
+          </span>
+        ) : null}
       </div>
       <div className="kk-catalog-body">
         <h3 className="kk-catalog-title" title={item.title}>
           {item.title}
         </h3>
         <p className="kk-catalog-channel">{channel}</p>
-        <p className="kk-catalog-origin">{origin}</p>
         <div className="kk-catalog-foot">
-          <span className="kk-catalog-plays">{item.play_count}× diputar</span>
           <Button
             size="sm"
             variant={playNow ? 'primary' : 'secondary'}
