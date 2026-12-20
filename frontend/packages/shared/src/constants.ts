@@ -1,6 +1,6 @@
 import type { PaymentMethod, PlaybackAction, RoomStatus, TenantStatus } from './types';
 
-export const APP_NAME = 'Karaoke KiosK';
+export const APP_NAME = 'Void';
 export const API_CONTRACT_VERSION = '1.0.0';
 
 export type AppTarget = 'superadmin' | 'cashier' | 'tablet';

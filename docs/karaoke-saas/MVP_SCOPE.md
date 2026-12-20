@@ -32,8 +32,8 @@ Fokus MVP adalah memastikan operasional 1 site (target awal 6 ruangan, mendukung
   - Halaman promosi publik satu halaman berbahasa Indonesia untuk pemilik/pengelola venue karaoke (ruang karaoke keluarga, kafe, ruang privat, tempat karaoke).
   - Tanpa login. Pilihan paket mengambil data paket yang diinput Superadmin lewat endpoint Cloud publik read-only `GET /api/cloud/plans/public` (tanpa token): kartu menampilkan nama, harga bulanan Rupiah, batas ruangan, dan fitur dari data, dengan tombol "Pesan" ke anchor `#kontak`. State loading, kosong, dan gagal muat ditangani jujur; tidak ada paket/harga karangan.
   - Konten lain hanya memuat fitur yang ada di PRD/MVP. Tidak memuat testimoni, logo pelanggan, angka statistik, atau fitur karangan (pendaftaran mandiri, payment gateway otomatis, aplikasi native, WhatsApp).
-  - Nama internal yang sudah ada (Karaoke KiosK, Room Client, nama package/appId) tidak di-rename; brand promosi yang tampil adalah Void. CTA berupa anchor halaman; blok kontak resmi ditampilkan sebagai placeholder bila alamat kontak belum tersedia. Base URL API lewat env Vite `VITE_CLOUD_API_URL`; dev/preview memakai proxy `/api` ke Cloud `:8081`.
-  - Detail keputusan: PRD §4 "Brand Promosi SaaS & Landing Page (2026-12-17; diperbarui 2026-12-18)".
+  - Brand produk/SaaS dan seluruh teks tampilan kini Void (keputusan owner 2026-12-20); identifier teknis (nama package/appId, container, repo) dan nama Room Client tetap tidak diubah. CTA berupa anchor halaman; blok kontak resmi ditampilkan sebagai placeholder bila alamat kontak belum tersedia. Base URL API lewat env Vite `VITE_CLOUD_API_URL`; dev/preview memakai proxy `/api` ke Cloud `:8081`.
+  - Detail keputusan: PRD §4 "Brand Produk, SaaS & Landing Page (2026-12-17; diperbarui 2026-12-18; diperbarui 2026-12-20)".
 
 ### Tidak termasuk dalam MVP (Room Client):
 - Pengiriman Room Client dalam bentuk folder `linux-unpacked/`, `.deb`, tarball, atau folder ter-ekstrak.

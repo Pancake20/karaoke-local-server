@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Internal YouTube.js search sidecar for the Karaoke KiosK local server",
+  "description": "Internal YouTube.js search sidecar for the Void local server",
   "engines": {
     "node": ">=20"
   },

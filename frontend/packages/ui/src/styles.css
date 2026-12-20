@@ -920,13 +920,13 @@ textarea:disabled {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: 14px;
-  background: var(--kk-accent);
-  color: var(--kk-primary);
-  font-family: var(--kk-font-display);
-  font-size: 1.2rem;
-  font-weight: 800;
-  line-height: 1;
+  flex: none;
+}
+
+.kk-brand-icon {
+  display: block;
+  width: 44px;
+  height: 44px;
 }
 
 .kk-sidebar-toggle {
@@ -949,12 +949,11 @@ textarea:disabled {
   color: var(--kk-text);
 }
 
-.kk-brand-name {
-  font-family: var(--kk-font-display);
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--kk-text);
+.kk-brand-wordmark {
+  display: block;
+  width: auto;
+  height: 26px;
+  max-width: 100%;
 }
 
 .kk-brand-subtitle {
@@ -1638,13 +1637,13 @@ textarea:disabled {
 }
 
 .kk-auth-wordmark {
-  margin: 0;
-  font-family: var(--kk-font-display);
-  font-size: clamp(2.2rem, 4vw, 3.4rem);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  color: var(--kk-panel-text);
+  display: block;
+  align-self: flex-start;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 64px;
+  object-fit: contain;
 }
 
 .kk-auth-logo {
@@ -1766,7 +1765,7 @@ textarea:disabled {
   }
 
   .kk-auth-wordmark {
-    font-size: 1.55rem;
+    max-height: 40px;
   }
 
   .kk-auth-logo {

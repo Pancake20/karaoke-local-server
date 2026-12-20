@@ -1,4 +1,4 @@
-# Room Client — Electron (Karaoke KiosK)
+# Room Client — Electron (Void)
 
 Aplikasi Electron standalone (bukan bagian npm workspace `frontend/`) untuk Mini PC
 ruangan. Target rilis sesuai PRD §4: **satu berkas per platform** — Linux

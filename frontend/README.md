@@ -1,4 +1,4 @@
-# Frontend — Karaoke KiosK
+# Frontend — Void
 
 npm workspaces untuk tiga webapp browser (React 19 + Vite + TypeScript strict) dan tiga
 paket bersama, dibangun terhadap `docs/API_CONTRACT.md` v1.0.0. Room Client **bukan**

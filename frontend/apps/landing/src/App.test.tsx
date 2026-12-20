@@ -49,6 +49,20 @@ describe('Void landing page', () => {
     expect(container.querySelector('#kontak')).not.toBeNull();
   });
 
+  it('renders the Void wordmark images in header and footer', () => {
+    const { container } = renderPage();
+    const headerLink = screen.getByRole('link', { name: 'Void, kembali ke atas' });
+    const headerWordmark = headerLink.querySelector('img.wordmark__image');
+    expect(headerWordmark?.getAttribute('alt')).toBe('Void');
+    expect(headerWordmark?.getAttribute('width')).toBe('96');
+    expect(headerWordmark?.getAttribute('height')).toBe('30');
+
+    const footerWordmark = container.querySelector('footer.site-footer img.wordmark--footer');
+    expect(footerWordmark?.getAttribute('alt')).toBe('Void');
+    expect(footerWordmark?.getAttribute('width')).toBe('109');
+    expect(footerWordmark?.getAttribute('height')).toBe('34');
+  });
+
   it('keeps heading levels in order without skipping a level', () => {
     const { container } = renderPage();
     const headings = Array.from(
@@ -256,7 +270,12 @@ describe('Void landing page', () => {
       expect(text).not.toMatch(new RegExp(`\\b${forbidden}\\b`, 'i'));
     }
 
-    expect(container.querySelectorAll('img')).toHaveLength(0);
+    const images = Array.from(container.querySelectorAll('img'));
+    expect(images).toHaveLength(2);
+    for (const image of images) {
+      expect(image.getAttribute('alt')).toBe('Void');
+      expect(image.getAttribute('src')).not.toMatch(/^https?:/);
+    }
     expect(container.querySelectorAll('a[href^="http"]')).toHaveLength(0);
   });
 

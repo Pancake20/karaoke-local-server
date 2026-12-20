@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import voidWordmarkLight from './assets/void-wordmark-light.png';
 import { KaraokeVignette } from './KaraokeIcons';
 
 export interface AuthFact {
@@ -38,7 +39,13 @@ export function AuthLayout({ wordmark, logo, summary, facts, children }: AuthLay
             onError={() => setFailedLogoUrl(logoSrc)}
           />
         ) : (
-          <p className="kk-auth-wordmark">{wordmark}</p>
+          <img
+            className="kk-auth-wordmark"
+            src={voidWordmarkLight}
+            alt={wordmark}
+            width={813}
+            height={253}
+          />
         )}
         <KaraokeVignette />
         <div className="kk-auth-brand-body">

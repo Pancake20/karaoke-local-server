@@ -4,7 +4,7 @@ name: karaoke-site
 # Semua konfigurasi dibaca dari deploy/local/.env (dibuat oleh install.sh).
 
 x-site-env: &site-env
-  APP_NAME: "Karaoke KiosK Local Server"
+  APP_NAME: "Void Local Server"
   APP_ENV: production
   APP_DEBUG: "false"
   APP_KEY: ${LOCAL_APP_KEY:-}

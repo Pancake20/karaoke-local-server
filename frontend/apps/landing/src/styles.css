@@ -111,12 +111,6 @@ body {
 }
 
 .wordmark {
-  font-family: var(--void-font-display);
-  font-size: 1.85rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--void-ink);
   text-decoration: none;
   flex: none;
 }
@@ -128,7 +122,14 @@ body {
 }
 
 .site-header .wordmark:hover {
-  color: var(--void-brass);
+  opacity: 0.85;
+}
+
+.wordmark__image {
+  display: block;
+  width: auto;
+  height: 30px;
+  max-width: 100%;
 }
 
 .desktop-nav {
@@ -1126,8 +1127,9 @@ body {
 
 .wordmark--footer {
   display: block;
+  width: auto;
+  height: 34px;
   margin: 0 0 0.5rem;
-  font-size: 2rem;
 }
 
 .site-footer__brand p:last-child {
@@ -1269,8 +1271,12 @@ body {
     display: none;
   }
 
-  .wordmark {
-    font-size: 1.65rem;
+  .wordmark__image {
+    height: 26px;
+  }
+
+  .wordmark--footer {
+    height: 30px;
   }
 
   .hero h1 {

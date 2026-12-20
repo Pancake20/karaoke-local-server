@@ -39,7 +39,7 @@ describe('cashier LoginPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Masuk ke portal kasir' })).toBeTruthy();
     expect(screen.getByText('Operasikan ruangan, sesi, transaksi, dan laporan site ini.')).toBeTruthy();
     expect(screen.getByText('Perangkat')).toBeTruthy();
-    expect(screen.getByText(APP_NAME)).toBeTruthy();
+    expect(screen.getByRole('img', { name: APP_NAME })).toBeTruthy();
     expect(container.querySelector('.kk-auth-logo')).toBeNull();
     expect(container.querySelector('.kk-auth-vignette')).toBeTruthy();
     expect(container.querySelectorAll('.kk-auth-fact svg[aria-hidden="true"]').length).toBe(5);
@@ -79,7 +79,9 @@ describe('cashier LoginPage', () => {
     const { container } = render(<LoginPage onLoggedIn={vi.fn()} />);
 
     await waitFor(() => expect(api.getBranding).toHaveBeenCalledTimes(1));
-    expect(container.querySelector('.kk-auth-wordmark')?.textContent).toBe(APP_NAME);
+    const wordmark = container.querySelector('.kk-auth-wordmark');
+    expect(wordmark?.tagName).toBe('IMG');
+    expect(wordmark?.getAttribute('alt')).toBe(APP_NAME);
     expect(container.querySelector('.kk-auth-logo')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });

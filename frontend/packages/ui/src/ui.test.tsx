@@ -121,7 +121,7 @@ describe('UI primitives', () => {
   it('renders the auth layout with karaoke vignette and icon facts', () => {
     const { container } = render(
       <AuthLayout
-        wordmark="Karaoke KiosK"
+        wordmark="Void"
         summary="Ringkasan portal."
         facts={[
           { label: 'Site', icon: <SiteIcon /> },
@@ -132,7 +132,9 @@ describe('UI primitives', () => {
       </AuthLayout>,
     );
     expect(screen.getByRole('main')).toBeTruthy();
-    expect(screen.getByText('Karaoke KiosK')).toBeTruthy();
+    const wordmark = screen.getByRole('img', { name: 'Void' });
+    expect(wordmark.className).toBe('kk-auth-wordmark');
+    expect(wordmark.getAttribute('src')).toBeTruthy();
     expect(screen.getByText('Ringkasan portal.')).toBeTruthy();
     expect(screen.getByText('Site')).toBeTruthy();
     expect(screen.getByText('Lisensi')).toBeTruthy();
@@ -145,10 +147,10 @@ describe('UI primitives', () => {
     });
   });
 
-  it('keeps the text wordmark when the logo url is blank', () => {
+  it('keeps the Void wordmark image when the logo url is blank', () => {
     const { container } = render(
       <AuthLayout
-        wordmark="Karaoke KiosK"
+        wordmark="Void"
         logo={{ url: '   ', alt: 'Karaoke Harmoni' }}
         summary="Ringkasan portal."
         facts={[]}
@@ -156,7 +158,9 @@ describe('UI primitives', () => {
         <h1>Masuk</h1>
       </AuthLayout>,
     );
-    expect(screen.getByText('Karaoke KiosK')).toBeTruthy();
+    const wordmark = container.querySelector('img.kk-auth-wordmark');
+    expect(wordmark?.getAttribute('alt')).toBe('Void');
+    expect(wordmark?.getAttribute('src')).toBeTruthy();
     expect(container.querySelector('.kk-auth-logo')).toBeNull();
   });
 
@@ -164,7 +168,7 @@ describe('UI primitives', () => {
     const facts = [{ label: 'Site', icon: <SiteIcon /> }];
     const { container, rerender } = render(
       <AuthLayout
-        wordmark="Karaoke KiosK"
+        wordmark="Void"
         logo={{ url: 'https://cdn.example/logo.png', alt: 'Karaoke Harmoni' }}
         summary="Ringkasan portal."
         facts={facts}
@@ -176,15 +180,17 @@ describe('UI primitives', () => {
     const image = screen.getByRole('img', { name: 'Karaoke Harmoni' });
     expect(image.getAttribute('src')).toBe('https://cdn.example/logo.png');
     expect(image.className).toBe('kk-auth-logo');
-    expect(screen.queryByText('Karaoke KiosK')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Void' })).toBeNull();
 
     fireEvent.error(image);
     expect(container.querySelector('.kk-auth-logo')).toBeNull();
-    expect(screen.getByText('Karaoke KiosK')).toBeTruthy();
+    const fallback = screen.getByRole('img', { name: 'Void' });
+    expect(fallback.className).toBe('kk-auth-wordmark');
+    expect(fallback.getAttribute('src')).toBeTruthy();
 
     rerender(
       <AuthLayout
-        wordmark="Karaoke KiosK"
+        wordmark="Void"
         logo={{ url: 'https://cdn.example/logo-baru.png', alt: 'Karaoke Harmoni' }}
         summary="Ringkasan portal."
         facts={facts}

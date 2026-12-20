@@ -1,4 +1,4 @@
-# Karaoke KiosK — API Contract
+# Void — API Contract
 
 **Version:** 1.5.0 (2026-12-19) — additive over 1.4.0 — **FROZEN** (2026-12-11)
 **Scope:** Central Cloud + Local Server HTTP APIs and Reverb events.

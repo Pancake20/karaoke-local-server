@@ -1,6 +1,6 @@
 # Instalasi Local Server Satu Perintah
 
-Panduan memasang **Local Server** Karaoke KiosK di komputer site hanya dengan Docker
+Panduan memasang **Local Server** Void di komputer site hanya dengan Docker
 Compose. Stack ini local-only (tanpa Cloud/Superadmin), menyajikan webapp Tablet dan
 Kasir dari port yang sama dengan API/WebSocket, lalu terhubung keluar (HTTPS) ke Cloud
 milik pemilik untuk lisensi dan sinkronisasi.

@@ -14,7 +14,7 @@ function renderShell() {
   const onLogout = vi.fn();
   const result = render(
     <AppShell
-      brand="Karaoke KiosK"
+      brand="Void"
       brandSubtitle="Kasir & Site Admin"
       nav={nav}
       activePath="/"
@@ -75,7 +75,14 @@ describe('AppShell sidebar', () => {
       expect(wrapper.getAttribute('aria-hidden')).toBe('true');
     });
 
-    expect(container.querySelector('.kk-brand-mark')?.getAttribute('aria-hidden')).toBe('true');
+    const wordmark = screen.getByRole('img', { name: 'Void' });
+    expect(wordmark.className).toBe('kk-brand-wordmark');
+    expect(wordmark.getAttribute('src')).toBeTruthy();
+    const brandMark = container.querySelector('.kk-brand-mark');
+    expect(brandMark?.getAttribute('aria-hidden')).toBe('true');
+    const brandIcon = brandMark?.querySelector('img.kk-brand-icon');
+    expect(brandIcon?.getAttribute('src')).toBeTruthy();
+    expect(brandIcon?.getAttribute('alt')).toBe('');
     expect(container.querySelector('.kk-user-avatar')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByRole('button', { name: 'Keluar' }).getAttribute('title')).toBe('Keluar');
     expect(screen.getByText('API Contract v1.0.0')).toBeTruthy();
@@ -86,6 +93,8 @@ describe('AppShell sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ciutkan sidebar' }));
 
     expect(first.container.querySelector('.kk-shell')?.className).toContain('kk-shell-collapsed');
+    expect(first.container.querySelector('.kk-brand-mark')?.getAttribute('aria-hidden')).toBe('true');
+    expect(first.container.querySelector('.kk-brand-mark img.kk-brand-icon')).toBeTruthy();
     const expandToggle = screen.getByRole('button', { name: 'Buka sidebar' });
     expect(expandToggle.getAttribute('aria-expanded')).toBe('false');
     expect(expandToggle.getAttribute('title')).toBe('Buka sidebar');

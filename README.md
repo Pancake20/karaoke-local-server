@@ -1,4 +1,4 @@
-# Karaoke KiosK — Local Server, Webapp & Room Client
+# Void — Local Server, Webapp & Room Client
 
 Repo publik (lisensi MIT) untuk **Local Server** karaoke on-premise di satu site,
 webapp **Tablet** dan **Kasir**, serta **Room Client** Electron. Stack produksi site

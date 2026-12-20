@@ -19,7 +19,7 @@ NO_FIREWALL=0
 
 usage() {
   cat <<'USAGE'
-Aturan firewall Local Server Karaoke KiosK (ufw/firewalld + lapisan DOCKER-USER).
+Aturan firewall Local Server Void (ufw/firewalld + lapisan DOCKER-USER).
 
 Pemakaian:
   sudo ./deploy/local/firewall.sh --port <port> --lan-cidr <cidr> [opsi]

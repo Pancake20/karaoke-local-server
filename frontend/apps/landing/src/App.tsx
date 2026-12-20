@@ -15,6 +15,7 @@ import {
   StageVignette,
   TabletIcon,
 } from './icons';
+import voidWordmark from './assets/void-wordmark.png';
 import { fetchPublicPlans, formatRupiah } from './plans';
 import type { PublicPlan } from './plans';
 
@@ -81,7 +82,7 @@ function SiteHeader() {
     <header className="site-header" id="atas">
       <div className="site-header__inner">
         <a className="wordmark" href="#atas" aria-label="Void, kembali ke atas">
-          Void
+          <img className="wordmark__image" src={voidWordmark} alt="Void" width={96} height={30} />
         </a>
         <nav className="desktop-nav" aria-label="Menu utama">
           <ul>
@@ -491,7 +492,13 @@ function SiteFooter() {
     <footer className="site-footer">
       <div className="site-footer__inner">
         <div className="site-footer__brand">
-          <p className="wordmark wordmark--footer">Void</p>
+          <img
+            className="wordmark wordmark--footer"
+            src={voidWordmark}
+            alt="Void"
+            width={109}
+            height={34}
+          />
           <p>Platform karaoke SaaS multi-tenant untuk venue karaoke.</p>
         </div>
         <nav className="site-footer__nav" aria-label="Menu footer">
@@ -504,8 +511,7 @@ function SiteFooter() {
           </ul>
         </nav>
         <p className="site-footer__note">
-          Halaman promosi publik. Nama internal Karaoke KiosK dan Room Client tetap dipakai di
-          produk. 2026 Void.
+          Halaman promosi publik. 2026 Void.
         </p>
       </div>
     </footer>

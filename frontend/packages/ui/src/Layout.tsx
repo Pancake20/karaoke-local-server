@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import voidIcon from './assets/void-icon.png';
+import voidWordmark from './assets/void-wordmark.png';
 import { LogoutIcon, SidebarToggleIcon } from './KaraokeIcons';
 
 export interface NavItem {
@@ -48,12 +50,6 @@ function resolveHref(basePath: string, href: string): string {
   return `${base}${normalized}`;
 }
 
-function brandMarkOf(brand: ReactNode, override?: string): string {
-  if (override && override.trim().length > 0) return override.trim().charAt(0).toUpperCase();
-  if (typeof brand === 'string' && brand.trim().length > 0) return brand.trim().charAt(0).toUpperCase();
-  return 'K';
-}
-
 function initialOf(name: string): string {
   const trimmed = name.trim();
   return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : '?';
@@ -73,6 +69,10 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(readCollapsedPreference);
+  const brandLabel =
+    (typeof brand === 'string' && brand.trim().length > 0 ? brand.trim() : '') ||
+    (brandMark && brandMark.trim().length > 0 ? brandMark.trim() : '') ||
+    'Void';
   const toggleLabel = collapsed ? 'Buka sidebar' : 'Ciutkan sidebar';
 
   const toggleSidebar = () => {
@@ -88,10 +88,16 @@ export function AppShell({
       <aside className="kk-sidebar">
         <div className="kk-brand">
           <span className="kk-brand-mark" aria-hidden="true">
-            {brandMarkOf(brand, brandMark)}
+            <img className="kk-brand-icon" src={voidIcon} alt="" width={44} height={44} />
           </span>
           <div className="kk-brand-text">
-            <div className="kk-brand-name">{brand}</div>
+            <img
+              className="kk-brand-wordmark"
+              src={voidWordmark}
+              alt={brandLabel}
+              width={83}
+              height={26}
+            />
             {brandSubtitle ? <div className="kk-brand-subtitle">{brandSubtitle}</div> : null}
           </div>
           <button

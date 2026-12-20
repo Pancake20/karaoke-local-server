@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instalasi Local Server Karaoke KiosK satu perintah untuk site.
+# Instalasi Local Server Void satu perintah untuk site.
 # Kontrak lengkap: docs/karaoke-saas/SITE_INSTALL.md
 set -euo pipefail
 
@@ -39,7 +39,7 @@ NO_FIREWALL=0
 
 usage() {
   cat <<'EOF'
-Instalasi Local Server Karaoke KiosK (Docker Compose) untuk satu site.
+Instalasi Local Server Void (Docker Compose) untuk satu site.
 
 Pemakaian:
   ./deploy/local/install.sh [opsi]

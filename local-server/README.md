@@ -1,4 +1,4 @@
-# Local Server — Karaoke KiosK
+# Local Server — Void
 
 Laravel 13 (PHP 8.3+) application untuk **Local Karaoke Server** on-premise.
 Mengimplementasikan kontrak `docs/API_CONTRACT.md` v1.0.0 (§0, §2, §3, §4):
