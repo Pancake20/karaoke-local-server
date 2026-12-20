@@ -169,7 +169,14 @@ export interface InvoiceInput {
   note?: string;
 }
 
-export type LicenseStatus = 'active' | 'revoked' | 'expired' | 'suspended' | 'cancelled';
+export type LicenseStatus =
+  | 'trial'
+  | 'active'
+  | 'grace_period'
+  | 'revoked'
+  | 'expired'
+  | 'suspended'
+  | 'cancelled';
 
 export interface LicensePayload {
   license_id: Uuid;

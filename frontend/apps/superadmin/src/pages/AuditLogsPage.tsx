@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { errorMessage } from '@karaoke/api-client';
 import { formatDateTime } from '@karaoke/shared';
@@ -9,6 +9,7 @@ import {
   Button,
   Card,
   DataTable,
+  Modal,
   PageHeader,
   Select,
   TextInput,
@@ -16,7 +17,7 @@ import {
 } from '@karaoke/ui';
 import type { Column } from '@karaoke/ui';
 import { api } from '../api';
-import { summarizeMetadata } from '../format';
+import { metadataDetailEntries, summarizeMetadata } from '../format';
 
 const LIMIT_OPTIONS = [25, 50, 100] as const;
 
@@ -32,6 +33,21 @@ export function AuditLogsPage() {
   const [draftAction, setDraftAction] = useState('');
   const [draftLimit, setDraftLimit] = useState<number>(50);
   const [applied, setApplied] = useState<AppliedFilters>({ siteId: '', action: '', limit: 50 });
+  const [detailLog, setDetailLog] = useState<AuditLog | null>(null);
+  const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const detailWasOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (detailLog) {
+      detailWasOpenRef.current = true;
+      document.querySelector<HTMLButtonElement>('.kk-modal [aria-label="Tutup"]')?.focus();
+      return;
+    }
+    if (detailWasOpenRef.current) {
+      detailWasOpenRef.current = false;
+      detailTriggerRef.current?.focus();
+    }
+  }, [detailLog]);
 
   const logs = useResource(
     () =>
@@ -60,11 +76,30 @@ export function AuditLogsPage() {
     {
       key: 'metadata',
       header: 'Metadata',
-      render: (row) => (
-        <span className="kk-muted" title={JSON.stringify(row.metadata)} style={{ fontSize: '0.82rem' }}>
-          {summarizeMetadata(row.metadata)}
-        </span>
-      ),
+      render: (row) => {
+        const hasMetadata = Boolean(row.metadata) && Object.keys(row.metadata).length > 0;
+        if (!hasMetadata) {
+          return <span className="kk-muted">—</span>;
+        }
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.35rem' }}>
+            <span className="kk-muted" style={{ fontSize: '0.82rem' }}>
+              {summarizeMetadata(row.metadata)}
+            </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                detailTriggerRef.current = event.currentTarget;
+                setDetailLog(row);
+              }}
+            >
+              Lihat detail
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 
@@ -134,6 +169,50 @@ export function AuditLogsPage() {
         empty="Belum ada audit log untuk filter ini."
         caption="Riwayat audit log"
       />
+
+      <MetadataDetailModal log={detailLog} onClose={() => setDetailLog(null)} />
     </div>
+  );
+}
+
+function MetadataDetailModal({ log, onClose }: { log: AuditLog | null; onClose: () => void }) {
+  const entries = metadataDetailEntries(log?.metadata);
+
+  return (
+    <Modal open={Boolean(log)} title="Detail Metadata" onClose={onClose} size="md">
+      {log ? (
+        <div>
+          <p className="kk-muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>
+            <span className="kk-mono">{log.action}</span> oleh {log.actor}
+          </p>
+          {entries.length === 0 ? (
+            <p className="kk-muted">Metadata kosong.</p>
+          ) : (
+            <dl
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(8rem, max-content) minmax(0, 1fr)',
+                gap: '0.5rem 1rem',
+                margin: 0,
+              }}
+            >
+              {entries.map((entry) => (
+                <div key={entry.key} style={{ display: 'contents' }}>
+                  <dt
+                    className="kk-mono"
+                    style={{ fontSize: '0.82rem', color: 'var(--kk-muted-strong)', overflowWrap: 'anywhere' }}
+                  >
+                    {entry.key}
+                  </dt>
+                  <dd style={{ margin: 0, fontSize: '0.85rem', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
+                    {entry.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      ) : null}
+    </Modal>
   );
 }

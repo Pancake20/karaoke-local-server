@@ -22,7 +22,7 @@ import {
 } from '@karaoke/ui';
 import type { Column } from '@karaoke/ui';
 import { api } from '../api';
-import { dateInputToEndIso, dateInputToStartIso, isoToDateInput, todayDateInput } from '../format';
+import { dateInputToEndIso, dateInputToStartIso, isoToDateInput, subscriptionLicenseExpiry, todayDateInput } from '../format';
 
 const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = ['active', 'past_due', 'cancelled', 'expired'];
 
@@ -95,6 +95,17 @@ export function SubscriptionsPage() {
     },
     { key: 'grace_days', header: 'Masa Tenggang', align: 'right', render: (row) => `${row.grace_days} hari` },
     {
+      key: 'license_expiry',
+      header: 'Lisensi Berlaku s.d.',
+      render: (row) => {
+        if (row.status === 'cancelled') {
+          return <span className="kk-muted">Lisensi dibatalkan</span>;
+        }
+        const expiry = subscriptionLicenseExpiry(row);
+        return expiry ? formatDate(expiry) : '-';
+      },
+    },
+    {
       key: 'status',
       header: 'Status',
       render: (row) => (
@@ -128,7 +139,7 @@ export function SubscriptionsPage() {
     <div>
       <PageHeader
         title="Langganan"
-        subtitle="Kelola periode langganan tiap site beserta masa tenggangnya."
+        subtitle="Kelola periode langganan tiap site. Tanggal akhir ditambah masa tenggang menentukan masa berlaku lisensi site."
         actions={
           <>
             <Button variant="secondary" onClick={reload} loading={loading && Boolean(data)}>
@@ -334,6 +345,11 @@ function SubscriptionFormModal({
             }))}
           />
         </div>
+        <p className="kk-hint">
+          Lisensi site berlaku sampai tanggal akhir langganan ditambah masa tenggang. Perubahan
+          tanggal berlaku pada sinkronisasi berikutnya, biasanya dalam 5 menit. Langganan
+          berstatus Dibatalkan membuat lisensi berstatus Dibatalkan.
+        </p>
       </form>
     </Modal>
   );

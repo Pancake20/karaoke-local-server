@@ -40,7 +40,9 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
 };
 
 export const LICENSE_STATUS_LABELS: Record<LicenseStatus, string> = {
+  trial: 'Masa uji',
   active: 'Aktif',
+  grace_period: 'Masa tenggang',
   revoked: 'Dicabut',
   expired: 'Kedaluwarsa',
   suspended: 'Ditangguhkan',

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { errorMessage } from '@karaoke/api-client';
 import { LICENSE_STATUS_LABELS, formatDateTime, labelFor } from '@karaoke/shared';
-import type { LicenseDocument, LicenseStatus, Site } from '@karaoke/shared';
+import type { LicenseDocument, LicenseStatus, Site, Subscription } from '@karaoke/shared';
 import {
   Alert,
   Badge,
@@ -22,27 +22,35 @@ import {
   dateInputToEndIso,
   downloadJson,
   isLicenseActiveNow,
+  isLicenseExpiringSoon,
   licenseSiteId,
   licenseSiteLabel,
+  licenseValiditySource,
 } from '../format';
 
-function statusTone(status: LicenseStatus): 'success' | 'warning' | 'danger' | 'neutral' {
+function statusTone(status: LicenseStatus): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
   if (status === 'active') return 'success';
-  if (status === 'suspended') return 'warning';
+  if (status === 'grace_period' || status === 'suspended') return 'warning';
   if (status === 'expired' || status === 'revoked') return 'danger';
+  if (status === 'trial') return 'info';
   return 'neutral';
 }
 
 interface LoadedData {
   licenses: LicenseDocument[];
   sites: Site[];
+  subscriptions: Subscription[];
 }
 
 export function LicensesPage() {
   const toast = useToast();
   const { data, error, loading, reload } = useResource<LoadedData>(async () => {
-    const [licenses, sites] = await Promise.all([api.listLicenses(), api.listSites()]);
-    return { licenses, sites };
+    const [licenses, sites, subscriptions] = await Promise.all([
+      api.listLicenses(),
+      api.listSites(),
+      api.listSubscriptions(),
+    ]);
+    return { licenses, sites, subscriptions };
   }, []);
   const [issuing, setIssuing] = useState(false);
   const [revoking, setRevoking] = useState<LicenseDocument | null>(null);
@@ -107,6 +115,8 @@ export function LicensesPage() {
     toast.notify('Dokumen lisensi diunduh.', 'success');
   };
 
+  const expiringSoon = data ? data.licenses.filter((row) => isLicenseExpiringSoon(row)) : [];
+
   const columns: Column<LicenseDocument>[] = [
     {
       key: 'site',
@@ -129,7 +139,18 @@ export function LicensesPage() {
     },
     { key: 'max_rooms', header: 'Maks. Ruangan', align: 'right', render: (row) => row.payload.max_rooms },
     { key: 'issued_at', header: 'Diterbitkan', render: (row) => formatDateTime(row.issued_at) },
-    { key: 'expires_at', header: 'Kedaluwarsa', render: (row) => formatDateTime(row.expires_at) },
+    {
+      key: 'expires_at',
+      header: 'Berlaku s.d.',
+      render: (row) => (
+        <div>
+          <div>{formatDateTime(row.expires_at)}</div>
+          <div className="kk-muted" style={{ fontSize: '0.78rem' }}>
+            {data ? licenseValiditySource(row, data.subscriptions) : ''}
+          </div>
+        </div>
+      ),
+    },
     {
       key: 'actions',
       header: 'Aksi',
@@ -138,7 +159,7 @@ export function LicensesPage() {
           <Button size="sm" variant="secondary" onClick={() => handleDownload(row)}>
             Unduh JSON
           </Button>
-          {row.status === 'active' ? (
+          {isLicenseActiveNow(row) ? (
             <Button
               size="sm"
               variant="danger"
@@ -159,7 +180,7 @@ export function LicensesPage() {
     <div>
       <PageHeader
         title="Lisensi"
-        subtitle="Lisensi bertanda tangan Ed25519 yang diverifikasi local server tiap site."
+        subtitle="Lisensi bertanda tangan Ed25519 yang diverifikasi local server tiap site. Masa berlaku mengikuti tanggal akhir langganan ditambah masa tenggang."
         actions={
           <>
             <Button variant="secondary" onClick={reload} loading={loading && Boolean(data)}>
@@ -191,6 +212,19 @@ export function LicensesPage() {
           }
         >
           {errorMessage(error)}
+        </Alert>
+      ) : null}
+
+      {data && expiringSoon.length > 0 ? (
+        <Alert tone="warning" title="Lisensi mendekati kedaluwarsa">
+          <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
+            {expiringSoon.map((row) => (
+              <li key={row.id}>
+                <strong>{licenseSiteLabel(row, data.sites)}</strong>:{' '}
+                {labelFor(LICENSE_STATUS_LABELS, row.status)} sampai {formatDateTime(row.expires_at)}
+              </li>
+            ))}
+          </ul>
         </Alert>
       ) : null}
 
@@ -268,7 +302,10 @@ function IssueLicenseModal({
     }
     setSaving(true);
     try {
-      await api.issueLicense(siteId, expiresAt ? { status: 'active', expires_at: dateInputToEndIso(expiresAt) } : { status: 'active' });
+      await api.issueLicense(
+        siteId,
+        expiresAt ? { status: 'active', expires_at: dateInputToEndIso(expiresAt) } : {},
+      );
       onSaved();
     } catch (caught) {
       setError(errorMessage(caught));
@@ -308,14 +345,15 @@ function IssueLicenseModal({
           required
         />
         <TextInput
-          label="Kedaluwarsa (opsional)"
+          label="Kedaluwarsa manual (opsional)"
           type="date"
           value={expiresAt}
           onChange={(event) => setExpiresAt(event.target.value)}
-          hint="Kosongkan untuk memakai masa berlaku default paket site."
+          hint="Kosongkan agar status dan masa berlaku mengikuti tanggal akhir langganan ditambah masa tenggang. Site tanpa langganan memakai masa berlaku bergulir bawaan."
         />
         <p className="kk-hint">
-          Penerbitan lisensi baru otomatis mencabut lisensi aktif sebelumnya untuk site yang sama.
+          Mengisi tanggal manual menerbitkan lisensi aktif dengan tanggal tersebut. Penerbitan
+          lisensi baru otomatis mencabut lisensi aktif sebelumnya untuk site yang sama.
         </p>
       </form>
     </Modal>
