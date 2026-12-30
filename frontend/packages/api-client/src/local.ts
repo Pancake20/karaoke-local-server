@@ -1,16 +1,27 @@
 import { API_PREFIXES, BROADCAST_AUTH_PATH } from '@karaoke/shared';
 import type {
+  ApproveExtensionRequestInput,
+  ApproveExtensionRequestResponse,
   Branding,
   BrandingInput,
   Dashboard,
+  DashboardPeriodPreset,
   DeviceRow,
   DeviceType,
   EnqueueInput,
+  ExtensionRequestStatus,
+  FnbCategoryType,
+  FnbItem,
+  FnbItemInput,
+  FnbOrder,
+  FnbOrderCreateInput,
+  FnbOrderStatus,
   LicenseInfo,
   LocalHealthResponse,
   LocalUser,
   LocalUserInput,
   LoginResponse,
+  NotificationsSummaryResponse,
   PairDeviceInput,
   PairDeviceResponse,
   PairingCodeResponse,
@@ -24,14 +35,18 @@ import type {
   Room,
   RoomCatalogResponse,
   RoomCatalogSort,
+  RoomFnbMenuResponse,
   RoomInput,
   RoomState,
   RoomType,
   RoomTypeInput,
+  SessionBill,
   SessionEndInput,
   SessionEndResponse,
   SessionExtendInput,
   SessionExtendResponse,
+  SessionExtensionRequest,
+  SessionExtensionRequestInput,
   SessionStartInput,
   SessionStartResponse,
   Transaction,
@@ -149,8 +164,10 @@ export class LocalClient {
 
   /* ------------------------------ Dashboard ----------------------------- */
 
-  getDashboard(): Promise<Dashboard> {
-    return this.request<Dashboard>('/dashboard');
+  getDashboard(params?: { period?: DashboardPeriodPreset; from?: string; to?: string }): Promise<Dashboard> {
+    return this.request<Dashboard>('/dashboard', {
+      query: params ? { period: params.period, from: params.from, to: params.to } : undefined,
+    });
   }
 
   /* --------------------------- Rooms & types ---------------------------- */
@@ -268,6 +285,25 @@ export class LocalClient {
     return this.request<WaitressCallResponse>('/room/waitress-calls', { method: 'POST' });
   }
 
+  getRoomFnbMenu(): Promise<RoomFnbMenuResponse> {
+    return this.request<RoomFnbMenuResponse>('/room/fnb/menu');
+  }
+
+  createRoomFnbOrder(input: FnbOrderCreateInput): Promise<FnbOrder> {
+    return this.request<FnbOrder>('/room/fnb/orders', { method: 'POST', body: input });
+  }
+
+  getRoomBill(): Promise<{ bill: SessionBill | null; server_time: string }> {
+    return this.request<{ bill: SessionBill | null; server_time: string }>('/room/bill');
+  }
+
+  createRoomExtensionRequest(input: SessionExtensionRequestInput): Promise<SessionExtensionRequest> {
+    return this.request<SessionExtensionRequest>('/room/extension-requests', {
+      method: 'POST',
+      body: input,
+    });
+  }
+
   broadcastingAuth(input: ChannelAuthInput, token?: string | null): Promise<{ auth: string }> {
     return this.http.request<{ auth: string }>({
       method: 'POST',
@@ -312,6 +348,97 @@ export class LocalClient {
       body: input,
       headers: idempotencyHeaders(options.idempotencyKey),
     });
+  }
+
+  getSessionBill(sessionId: string): Promise<SessionBill> {
+    return this.request<SessionBill>(`/sessions/${encodeURIComponent(sessionId)}/bill`);
+  }
+
+  /* ----------------------- Notifications & F&B -------------------------- */
+
+  getNotificationsSummary(): Promise<NotificationsSummaryResponse> {
+    return this.request<NotificationsSummaryResponse>('/notifications/summary');
+  }
+
+  listFnbItems(params?: { category?: FnbCategoryType; active_only?: boolean }): Promise<FnbItem[]> {
+    return this.request<FnbItem[]>('/fnb/items', {
+      query: params
+        ? {
+            category: params.category,
+            active_only: params.active_only ? 1 : undefined,
+          }
+        : undefined,
+    });
+  }
+
+  createFnbItem(input: FnbItemInput): Promise<FnbItem> {
+    return this.request<FnbItem>('/fnb/items', { method: 'POST', body: input });
+  }
+
+  updateFnbItem(id: string, input: Partial<FnbItemInput>): Promise<FnbItem> {
+    return this.request<FnbItem>(`/fnb/items/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: input,
+    });
+  }
+
+  deleteFnbItem(id: string): Promise<void> {
+    return this.request<void>(`/fnb/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  uploadFnbItemImage(id: string, file: File): Promise<FnbItem> {
+    const formData = new FormData();
+    formData.append('image', file);
+    return this.request<FnbItem>(`/fnb/items/${encodeURIComponent(id)}/image`, {
+      method: 'POST',
+      body: formData,
+    });
+  }
+
+  deleteFnbItemImage(id: string): Promise<FnbItem> {
+    return this.request<FnbItem>(`/fnb/items/${encodeURIComponent(id)}/image`, {
+      method: 'DELETE',
+    });
+  }
+
+  listFnbOrders(params?: { status?: FnbOrderStatus | 'active' | 'all'; room_id?: string; session_id?: string }): Promise<FnbOrder[]> {
+    return this.request<FnbOrder[]>('/fnb/orders', { query: params });
+  }
+
+  processFnbOrder(id: string): Promise<FnbOrder> {
+    return this.request<FnbOrder>(`/fnb/orders/${encodeURIComponent(id)}/process`, { method: 'POST' });
+  }
+
+  deliverFnbOrder(id: string): Promise<FnbOrder> {
+    return this.request<FnbOrder>(`/fnb/orders/${encodeURIComponent(id)}/deliver`, { method: 'POST' });
+  }
+
+  rejectFnbOrder(id: string, reason: string): Promise<FnbOrder> {
+    return this.request<FnbOrder>(`/fnb/orders/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      body: { reason },
+    });
+  }
+
+  listExtensionRequests(params?: { status?: ExtensionRequestStatus | 'all'; room_id?: string; session_id?: string }): Promise<SessionExtensionRequest[]> {
+    return this.request<SessionExtensionRequest[]>('/extension-requests', { query: params });
+  }
+
+  approveExtensionRequest(
+    id: string,
+    input: ApproveExtensionRequestInput = {},
+  ): Promise<ApproveExtensionRequestResponse> {
+    return this.request<ApproveExtensionRequestResponse>(
+      `/extension-requests/${encodeURIComponent(id)}/approve`,
+      { method: 'POST', body: input },
+    );
+  }
+
+  rejectExtensionRequest(id: string, reason: string): Promise<SessionExtensionRequest> {
+    return this.request<SessionExtensionRequest>(
+      `/extension-requests/${encodeURIComponent(id)}/reject`,
+      { method: 'POST', body: { reason } },
+    );
   }
 
   /* ---------------------------- Waitress calls -------------------------- */

@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Demo produk Void: portal kasir, tablet ruangan, layar TV, dan panggilan waitress untuk operasional karaoke.">
+  <meta name="theme-color" content="#0b1220">
+  <title>Demo Produk Void - Portal Kasir, Tablet, dan Layar TV</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="stylesheet" href="demo.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+
+  <svg xmlns="http://www.w3.org/2000/svg" class="vd-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 18 12-6L9 6v12Z"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17.2 9.2 3.8 3.8 0 0 1 17 18H7z"/><path d="M12 12v6M9 15l3 3 3-3"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h4M11 17h4"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-1.3-3 1.3-3-1.3-3 1.3V3z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M10.5 18h3M9 8h6M9 11h4"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M8 8l3 2.5L8 13z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 1.3-3.05 1.8 1.8 0 0 1 1.3-3.05H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"/><path d="M7.5 9h.01M10 6.5h.01M14 6.5h.01M16.5 9h.01"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="12" r="3.2"/><path d="M10.7 12H20M16.5 12v3.2M19.6 12v2.4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M8 17h8"/></symbol>
+  </svg>
+
+  <header class="vd-header">
+    <div class="vd-header__inner">
+      <a class="vd-brand" href="/" aria-label="Void, kembali ke landing">
+        <img src="assets/void-wordmark-light.png" alt="Void" width="96" height="30">
+      </a>
+      <span class="vd-header__tag">Demo Produk</span>
+      <a class="vd-header__back" href="/">Kembali ke landing</a>
+    </div>
+  </header>
+
+  <nav class="vd-toc" aria-label="Bagian demo">
+    <ul role="list">
+      <li><a href="#sampul">Sampul</a></li>
+      <li><a href="#masalah">Masalah</a></li>
+      <li><a href="#fitur">Fitur</a></li>
+      <li><a href="#alur">Alur</a></li>
+      <li><a href="#portal-kasir">Kasir</a></li>
+      <li><a href="#buka-sesi">Buka sesi</a></li>
+      <li><a href="#tablet-ruangan">Tablet</a></li>
+      <li><a href="#layar-tv">Layar TV</a></li>
+      <li><a href="#panggilan-waitress">Waitress</a></li>
+      <li><a href="#branding">Branding</a></li>
+      <li><a href="#arsitektur">Arsitektur</a></li>
+      <li><a href="#laporan">Laporan</a></li>
+      <li><a href="#paket">Paket</a></li>
+      <li><a href="#venue">Venue</a></li>
+      <li><a href="#penutup">Penutup</a></li>
+    </ul>
+  </nav>
+
+  <main id="konten">
+
+    <!-- 01 SAMPUL -->
+    <section class="vd-cover" id="sampul" aria-labelledby="sampul-title">
+      <div class="vd-wrap">
+        <div class="vd-cover__top">
+          <span class="vd-cover__badge">Demo Produk · 2026</span>
+        </div>
+        <h1 id="sampul-title">Karaoke yang bikin tamu <em>balik lagi.</em></h1>
+        <p class="vd-cover__lede">Satu sistem untuk kasir, tablet ruangan, dan layar TV. Tamu memilih lagu sendiri, waitress dipanggil sekali sentuh, dan pemilik melihat angka dari satu dashboard.</p>
+        <ul class="vd-badges" role="list">
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-cloud"/></svg>Berjalan di server site sendiri</li>
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-tv"/></svg>Tablet &amp; TV siap pakai</li>
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-chart"/></svg>Laporan otomatis</li>
+        </ul>
+
+        <figure class="vd-figure vd-cover__art">
+          <div class="vd-mockup vd-cover__grid" aria-hidden="true">
+            <div class="vd-tv">
+              <div class="vd-tv__screen">
+                <div class="vd-tv__top">
+                  <div class="vd-tv__id">
+                    <img src="assets/void-wordmark-light.png" alt="">
+                    <span class="vd-tv__sep"></span>
+                    <span class="vd-tv__site"><strong>Void Karaoke Harmoni</strong><span>Room 03 · VIP</span></span>
+                  </div>
+                  <div class="vd-tv__right"><span class="vd-online"><i></i>Online</span><span>20:14</span></div>
+                </div>
+                <div class="vd-tv__grid">
+                  <div>
+                    <p class="vd-tv__label">Sisa waktu</p>
+                    <p class="vd-tv__timer-val">01:12:40</p>
+                    <div class="vd-tv__bar"><span></span></div>
+                    <div class="vd-tv__now">
+                      <p class="vd-tv__label">Sedang diputar</p>
+                      <p class="vd-tv__song">Melukis Senja</p>
+                      <p class="vd-tv__meta"><b>Budi Doremi</b> · Volume 100%</p>
+                    </div>
+                  </div>
+                  <div class="vd-tv__queue">
+                    <p class="vd-tv__qhead">Antrean <span>3 lagu</span></p>
+                    <ul class="vd-tv__qlist" role="list">
+                      <li><span class="n">01</span><span>Runtuh - Feby Putri</span></li>
+                      <li><span class="n">02</span><span>Hati-Hati di Jalan - Tulus</span></li>
+                      <li><span class="n">03</span><span>Sial - Mahalini</span></li>
+                    </ul>
+                  </div>
+                </div>
+                <div class="vd-tv__foot"><span>Room 03 · VIP</span><span>Pilih lagu dari tablet ruangan</span></div>
+              </div>
+            </div>
+            <div class="vd-cover__side">
+              <div class="vd-mini">
+                <div class="vd-mini__top"><span>Room 03</span><span>01:12:40</span></div>
+                <p class="vd-row"><span>Durasi</span><b>120 menit</b></p>
+                <p class="vd-row"><span>Metode</span><b>QRIS Statis</b></p>
+                <p class="vd-row"><span>Total</span><b>Rp 150.000</b></p>
+                <span class="vd-mini__btn">Bayar &amp; Mulai Sesi</span>
+              </div>
+              <p class="vd-toast"><svg aria-hidden="true" focusable="false"><use href="#i-bell"/></svg>Waitress dipanggil ke Room 03</p>
+            </div>
+          </div>
+          <figcaption class="vd-caption">Ilustrasi tampilan - nominal hanya contoh.</figcaption>
+        </figure>
+
+        <div class="vd-stats">
+          <div><b>3</b><span>layar terhubung: portal kasir, tablet, dan TV</span></div>
+          <div><b>6 digit</b><span>kode pairing untuk memasangkan perangkat</span></div>
+          <div><b>4</b><span>cara bayar: Tunai, QRIS Statis, Transfer, EDC</span></div>
+          <div><b>1 server</b><span>di lokasi Anda, data tetap milik Anda</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 MASALAH & SOLUSI -->
+    <section class="vd-section" id="masalah" aria-labelledby="masalah-title">
+      <div class="vd-wrap">
+        <p class="vd-kicker">Kenapa Void</p>
+        <h2 class="vd-h2" id="masalah-title">Karaoke yang rapi <em>tanpa drama</em> di jam ramai.</h2>
+        <p class="vd-lede">Buku lagu hilang, remote rebutan, panggilan waitress tenggelam, dan pemilik tidak tahu ruangan mana yang benar-benar ramai. Void memindahkan semua itu ke satu sistem yang gampang dipakai staf baru.</p>
+
+        <div class="vd-compare">
+          <div class="vd-cmp">
+            <h3 class="vd-cmp__tag"><svg aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Tanpa satu sistem</h3>
+            <ul role="list">
+              <li><svg aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Buku lagu dan remote fisik gampang hilang.</li>
+              <li><svg aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Tamu menunggu staf hanya untuk memasukkan satu lagu.</li>
+              <li><svg aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Panggilan waitress terlewat saat ruangan penuh.</li>
+              <li><svg aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Setoran dan pemakaian ruangan dicatat manual.</li>
+            </ul>
+          </div>
+          <div class="vd-cmp vd-cmp--after">
+            <h3 class="vd-cmp__tag"><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Dengan Void</h3>
+            <ul role="list">
+              <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Pencarian lagu ada di tablet ruangan, tidak ada yang hilang.</li>
+              <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Tamu mencari, mengantre, dan memutar lagu sendiri.</li>
+              <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Panggilan waitress muncul di panel kasir dan berbunyi.</li>
+              <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Setiap sesi tercatat: durasi, metode bayar, kasir.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="vd-proof">
+          <div><span class="big">6 digit</span><span>kode pairing untuk memasangkan tablet ruangan atau TV.</span></div>
+          <div><span class="big">4</span><span>metode bayar: Tunai, QRIS Statis, Transfer, dan EDC.</span></div>
+          <div><span class="big">60-720</span><span>menit durasi sesi, bisa diperpanjang 60-360 menit.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 FITUR -->
+    <section class="vd-section vd-section--dark" id="fitur" aria-labelledby="fitur-title">
+      <div class="vd-wrap">
+        <p class="vd-kicker">Isi kotaknya</p>
+        <h2 class="vd-h2" id="fitur-title">Semua yang dibutuhkan <em>satu lokasi karaoke</em>.</h2>
+        <p class="vd-lede">Portal kasir untuk staf, tablet untuk tamu, layar TV untuk ruangan, dan dashboard cloud untuk pemilik. Semuanya satu langganan.</p>
+        <div class="vd-tiles">
+          <div class="vd-tile"><span class="vd-ic"><svg aria-hidden="true" focusable="false"><use href="#i-grid"/></svg></span><div><h3>Portal kasir</h3><p>Dashboard, buka sesi, transaksi, dan laporan.</p></div></div>
+          <div class="vd-tile"><span class="vd-ic"><svg aria-hidden="true" focusable="false"><use href="#i-tablet"/></svg></span><div><h3>Tablet ruangan</h3><p>Cari lagu, antrean, dan panggil waitress.</p></div></div>
+          <div class="vd-tile"><span class="vd-ic"><svg aria-hidden="true" focusable="false"><use href="#i-tv"/></svg></span><div><h3>Layar TV</h3><p>Timer, lagu berjalan, antrean, dan status.</p></div></div>
+          <div class="vd-tile"><span class="vd-ic"><svg aria-hidden="true" focusable="false"><use href="#i-bell"/></svg></span><div><h3>Panggilan waitress</h3><p>Lonceng dan panel di semua halaman kasir.</p></div></div>
+          <div class="vd-tile"><span class="vd-ic"><svg aria-hidden="true" focusable="false"><use href="#i-palette"/></svg></span><div><h3>Branding sendiri</h3><p>Logo dan nama site di portal, tablet, dan TV.</p></div></div>
+          <div class="vd-tile"><span class="vd-ic"><svg aria-hidden="true" focusable="false"><use href="#i-chart"/></svg></span><div><h3>Laporan</h3><p>Rekap per ruangan atau per kasir.</p></div></div>
+          <div class="vd-tile"><span class="vd-ic"><svg aria-hidden="true" focusable="false"><use href="#i-lock"/></svg></span><div><h3>Lisensi &amp; paket</h3><p>Ruangan mengikuti paket langganan site.</p></div></div>
+          <div class="vd-tile"><span class="vd-ic"><svg aria-hidden="true" focusable="false"><use href="#i-cloud"/></svg></span><div><h3>Cloud multi-tenant</h3><p>Kelola banyak site dari satu superadmin.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 ALUR KERJA -->
+    <section class="vd-section" id="alur" aria-labelledby="alur-title">
+      <div class="vd-wrap">
+        <p class="vd-kicker">Alur kerja</p>
+        <h2 class="vd-h2" id="alur-title">Lima langkah, <em>satu malam yang lancar</em>.</h2>
+        <p class="vd-lede">Dari tamu masuk sampai ruangan siap dipakai lagi. Semua berjalan di portal kasir berbasis browser, tanpa aplikasi tambahan di komputer kasir.</p>
+        <ol class="vd-steps" role="list">
+          <li><span class="vd-step-n">01</span><h3>Buka sesi</h3><p>Kasir pilih ruangan, durasi kelipatan 60 menit, dan metode bayar. Struk bisa langsung dicetak.</p></li>
+          <li><span class="vd-step-n">02</span><h3>Tamu pilih lagu</h3><p>Cari judul, penyanyi, atau kata kunci YouTube dari tablet. Hasil muncul lalu ditambahkan ke antrean.</p></li>
+          <li><span class="vd-step-n">03</span><h3>TV memutar</h3><p>Layar ruangan menampilkan sisa waktu, lagu berjalan, dan antrean berikutnya.</p></li>
+          <li><span class="vd-step-n">04</span><h3>Panggil waitress</h3><p>Satu tombol di tablet. Lonceng berbunyi di perangkat kasir sampai panggilan ditandai selesai.</p></li>
+          <li><span class="vd-step-n">05</span><h3>Perpanjang atau tutup</h3><p>Tambah durasi 60-360 menit sekali tambah, atau akhiri sesi. Ruangan siap untuk tamu berikutnya.</p></li>
+        </ol>
+        <p class="vd-note"><svg aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Semua tercatat otomatis: siapa kasirnya, berapa durasinya, dan bagaimana tamu membayar.</p>
+      </div>
+    </section>
+
+    <!-- 05 PORTAL KASIR -->
+    <section class="vd-section vd-section--white" id="portal-kasir" aria-labelledby="kasir-title">
+      <div class="vd-wrap">
+        <div class="vd-split">
+          <div class="vd-copy">
+            <p class="vd-kicker">Portal kasir</p>
+            <h2 class="vd-h2" id="kasir-title">Buka pagi langsung <em>tahu keadaannya</em>.</h2>
+            <p class="vd-lede">Dashboard menampilkan ruangan yang sedang dipakai, sesi berjalan, pemasukan hari ini, dan status lisensi. Kasir tidak perlu membuka banyak tab.</p>
+            <ul class="vd-points" role="list">
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-grid"/></svg></span><div><strong>Ringkasan ruangan</strong><p>Status tiap ruangan terbaca sekilas: tersedia, terisi, atau perawatan.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-card"/></svg></span><div><strong>Pemasukan hari ini</strong><p>Total transaksi dan jumlah sesi selesai, langsung dari data kasir.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-wifi"/></svg></span><div><strong>Status realtime</strong><p>Badge koneksi ke server site selalu terlihat di setiap halaman.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-shield"/></svg></span><div><strong>Lisensi terlihat</strong><p>Masa aktif dan status lisensi tampil jelas, jadi tidak ada kejutan.</p></div></li>
+            </ul>
+          </div>
+
+          <figure class="vd-figure">
+            <div class="vd-mockup vd-browser" aria-hidden="true">
+              <div class="vd-browser__bar"><i></i><i></i><i></i><span class="vd-url">kasir.void.local</span></div>
+              <div class="vd-app">
+                <div class="vd-app__side">
+                  <img src="assets/void-wordmark-light.png" alt="">
+                  <span class="vd-navitem is-on"><svg focusable="false" aria-hidden="true"><use href="#i-grid"/></svg>Dashboard</span>
+                  <span class="vd-navitem"><svg focusable="false" aria-hidden="true"><use href="#i-play"/></svg>Buka Sesi</span>
+                  <span class="vd-navitem"><svg focusable="false" aria-hidden="true"><use href="#i-tv"/></svg>Ruangan</span>
+                  <span class="vd-navitem"><svg focusable="false" aria-hidden="true"><use href="#i-tablet"/></svg>Perangkat</span>
+                  <span class="vd-navitem"><svg focusable="false" aria-hidden="true"><use href="#i-receipt"/></svg>Transaksi</span>
+                  <span class="vd-navitem"><svg focusable="false" aria-hidden="true"><use href="#i-chart"/></svg>Laporan</span>
+                  <span class="vd-navitem"><svg focusable="false" aria-hidden="true"><use href="#i-palette"/></svg>Branding</span>
+                </div>
+                <div class="vd-app__main">
+                  <div class="vd-app__head">
+                    <div><p class="vd-mock-h">Dashboard</p><p class="vd-mock-sub">Void Karaoke Harmoni · HARMONI-01</p></div>
+                    <div class="vd-app__actions"><span class="vd-online"><i></i>Online</span><span class="vd-cta-s">Buka Sesi</span><span class="vd-btn-s">Muat ulang</span></div>
+                  </div>
+                  <div class="vd-bento">
+                    <div class="vd-metric vd-metric--accent"><p class="k">Pendapatan hari ini</p><p class="v">Rp 1.240.000</p><p class="h">14 transaksi</p></div>
+                    <div class="vd-metric"><p class="k">Sesi aktif</p><p class="v">3</p><p class="h">berjalan saat ini</p></div>
+                    <div class="vd-metric"><p class="k">Ruangan tersedia</p><p class="v">4</p><p class="h">dari 8 ruangan</p></div>
+                    <div class="vd-metric"><p class="k">Sesi hari ini</p><p class="v">14</p><p class="h">sejak buka</p></div>
+                    <div class="vd-card vd-card--bars">
+                      <p class="k">Status ruangan</p>
+                      <div class="vd-bars">
+                        <div><span class="vd-bar vd-bar--navy" style="height:100%"></span><em>Tersedia 4</em></div>
+                        <div><span class="vd-bar vd-bar--orange" style="height:75%"></span><em>Terisi 3</em></div>
+                        <div><span class="vd-bar vd-bar--gray" style="height:25%"></span><em>Perawatan 1</em></div>
+                      </div>
+                    </div>
+                    <div class="vd-card vd-card--occ">
+                      <p class="k">Okupansi ruangan</p>
+                      <p class="vd-occ-val">38%</p>
+                      <p class="h">3 dari 8 ruangan terisi</p>
+                      <div class="vd-meter"><span style="width:38%"></span></div>
+                      <div class="vd-lic">
+                        <p><span>Status lisensi</span></p>
+                        <p><span>Aktif s.d.</span><b>18 Jan 2027</b></p>
+                        <p><span>Paket</span><b>Pro · 4 ruangan</b></p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption class="vd-caption">Ilustrasi tampilan - nominal hanya contoh.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 BUKA SESI & BAYAR -->
+    <section class="vd-section" id="buka-sesi" aria-labelledby="bukasesi-title">
+      <div class="vd-wrap">
+        <div class="vd-split">
+          <div class="vd-copy">
+            <p class="vd-kicker">Buka Sesi</p>
+            <h2 class="vd-h2" id="bukasesi-title">Buka sesi hitungan detik, <em>uang langsung tercatat</em>.</h2>
+            <p class="vd-lede">Pilih ruangan, pilih durasi, pilih cara bayar. Total dihitung otomatis, kembalian dihitung, struk siap dicetak.</p>
+            <ul class="vd-points" role="list">
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-clock"/></svg></span><div><strong>Durasi fleksibel</strong><p>Preset 60, 120, 180, 240 menit atau isi sendiri, sampai 720 menit (12 jam).</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-card"/></svg></span><div><strong>Empat cara bayar</strong><p>Tunai, QRIS Statis, Transfer, atau EDC, tinggal pilih di modal.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-receipt"/></svg></span><div><strong>Struk atas nama site</strong><p>Nama site tampil di kepala struk. Nominal, metode, kasir, dan waktu ikut tercatat.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-lock"/></svg></span><div><strong>Anti dobel tekan</strong><p>Kunci idempotensi mencegah sesi atau transaksi ganda saat tombol tersentuh dua kali.</p></div></li>
+            </ul>
+          </div>
+
+          <figure class="vd-figure">
+            <div class="vd-mockup vd-stack" aria-hidden="true">
+              <div class="vd-modal">
+                <div class="vd-modal__head"><p class="vd-mock-h">Mulai Sesi - Room 03</p><span class="vd-x">×</span></div>
+                <div class="vd-modal__body">
+                  <p class="vd-modal__hint">Pilih durasi dan metode pembayaran, lalu total dihitung otomatis.</p>
+                  <div>
+                    <span class="vd-label">Pilih Durasi</span>
+                    <div class="vd-options"><span class="vd-opt">60</span><span class="vd-opt is-on">120</span><span class="vd-opt">180</span><span class="vd-opt">240</span></div>
+                  </div>
+                  <div>
+                    <span class="vd-label">Metode Pembayaran</span>
+                    <div class="vd-options"><span class="vd-opt is-on">Tunai</span><span class="vd-opt">QRIS Statis</span><span class="vd-opt">Transfer</span><span class="vd-opt">EDC</span></div>
+                  </div>
+                  <div class="vd-total"><span>Total Bayar</span><b>Rp 150.000</b></div>
+                  <div class="vd-fields">
+                    <div><span class="vd-label">Uang Diterima</span><div class="vd-input">Rp 150.000</div></div>
+                    <div><span class="vd-label">Kembalian</span><div class="vd-input">Rp 0</div></div>
+                  </div>
+                  <p class="vd-ok">Uang cukup - sesi siap dimulai.</p>
+                </div>
+                <div class="vd-modal__foot"><span class="vd-btn-s">Batal</span><span class="vd-btn-s vd-btn-s--pri">Bayar &amp; Mulai</span></div>
+              </div>
+
+              <div class="vd-receipt">
+                <div class="vd-receipt__center">
+                  <p class="vd-mock-h">VOID KARAOKE HARMONI</p>
+                  <p class="vd-receipt__sub">Struk Sesi · 20 Des 2026</p>
+                </div>
+                <hr class="vd-dash">
+                <p class="vd-rrow"><span>Ruangan</span><span>Room 03 · VIP</span></p>
+                <p class="vd-rrow"><span>Kasir</span><span>Rina</span></p>
+                <p class="vd-rrow"><span>Durasi</span><span>120 menit</span></p>
+                <p class="vd-rrow"><span>Mulai</span><span>20:14</span></p>
+                <p class="vd-rrow"><span>Selesai</span><span>22:14</span></p>
+                <hr class="vd-dash">
+                <p class="vd-rrow"><span>Metode</span><span>Tunai</span></p>
+                <p class="vd-rrow vd-rrow--total"><span>Total Bayar</span><span>Rp 150.000</span></p>
+                <hr class="vd-dash">
+                <p class="vd-receipt__thanks">Terima kasih telah berkaraoke!</p>
+                <svg focusable="false" aria-hidden="true" class="vd-barcode" viewBox="0 0 120 24"><rect x="0" width="3" height="24"/><rect x="5" width="1" height="24"/><rect x="8" width="2" height="24"/><rect x="12" width="4" height="24"/><rect x="18" width="1" height="24"/><rect x="21" width="2" height="24"/><rect x="25" width="3" height="24"/><rect x="30" width="1" height="24"/><rect x="33" width="4" height="24"/><rect x="39" width="2" height="24"/><rect x="43" width="1" height="24"/><rect x="46" width="3" height="24"/><rect x="51" width="2" height="24"/><rect x="55" width="1" height="24"/><rect x="58" width="4" height="24"/><rect x="64" width="2" height="24"/><rect x="68" width="1" height="24"/><rect x="71" width="3" height="24"/><rect x="76" width="2" height="24"/><rect x="80" width="4" height="24"/><rect x="86" width="1" height="24"/><rect x="89" width="3" height="24"/><rect x="94" width="2" height="24"/><rect x="98" width="1" height="24"/><rect x="101" width="4" height="24"/><rect x="107" width="2" height="24"/><rect x="111" width="1" height="24"/><rect x="114" width="3" height="24"/><rect x="118" width="2" height="24"/></svg>
+              </div>
+            </div>
+            <figcaption class="vd-caption">Ilustrasi tampilan - nominal hanya contoh.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 TABLET RUANGAN -->
+    <section class="vd-section vd-section--white" id="tablet-ruangan" aria-labelledby="tablet-title">
+      <div class="vd-wrap">
+        <div class="vd-split">
+          <div class="vd-copy">
+            <p class="vd-kicker">Tablet ruangan</p>
+            <h2 class="vd-h2" id="tablet-title">Tamu pegang kendali, <em>staf tetap tenang</em>.</h2>
+            <p class="vd-lede">Tablet di setiap ruangan jadi pencarian lagu sekaligus remote. Tamu mencari sendiri, mengantre, dan memanggil waitress tanpa meninggalkan ruangan.</p>
+            <ul class="vd-points" role="list">
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><div><strong>Cari judul, penyanyi, atau kata kunci</strong><p>Hasil pencarian YouTube muncul di bawah kolom cari dan bisa langsung ditambahkan ke antrean.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-note"/></svg></span><div><strong>Antrean rapi</strong><p>Tambah, hapus, atau lewati lagu dari tablet saat kontrol playback diizinkan kasir.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-bell"/></svg></span><div><strong>Panggil waitress sekali sentuh</strong><p>Dengan dialog konfirmasi, jadi tidak ada panggilan iseng.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-lock"/></svg></span><div><strong>Bisa dikunci kasir</strong><p>Tombol kunci menahan tablet saat jam sibuk, lalu membukanya kembali.</p></div></li>
+            </ul>
+          </div>
+
+          <figure class="vd-figure">
+            <div class="vd-mockup vd-tablet" aria-hidden="true">
+              <div class="vd-tablet__screen">
+                <div class="vd-tablet__rail">
+                  <img src="assets/void-wordmark-light.png" alt="">
+                  <span class="is-on"><svg focusable="false" aria-hidden="true"><use href="#i-grid"/></svg></span>
+                  <span><svg focusable="false" aria-hidden="true"><use href="#i-note"/></svg></span>
+                  <span><svg focusable="false" aria-hidden="true"><use href="#i-search"/></svg></span>
+                </div>
+                <div class="vd-tablet__main">
+                  <div class="vd-tabtop">
+                    <div><strong>Room 03 · VIP</strong><span class="sub">Void Karaoke Harmoni</span></div>
+                    <div class="vd-tabtop__meta">
+                      <span class="vd-callbtn"><svg focusable="false" aria-hidden="true"><use href="#i-bell"/></svg>Panggil Waitress</span>
+                      <span>01:12:40</span>
+                    </div>
+                  </div>
+                  <div class="vd-tabsearch">
+                    <span class="vd-tabsearch__input"><svg focusable="false" aria-hidden="true"><use href="#i-search"/></svg>Cari lagu, penyanyi, atau kata kunci</span>
+                    <span class="vd-tabsearch__go"><svg focusable="false" aria-hidden="true"><use href="#i-search"/></svg>Cari</span>
+                  </div>
+                  <div class="vd-tabbody">
+                    <div class="vd-tabresults">
+                      <p class="vd-minih"><strong>Hasil untuk "melukis"</strong><span>YouTube</span></p>
+                      <div class="vd-res"><span class="vd-res__thumb"><svg focusable="false" aria-hidden="true"><use href="#i-play"/></svg></span><div class="vd-res__meta"><strong>Melukis Senja - Budi Doremi</strong><span>YouTube · 4:12</span></div><span class="vd-res__add is-pri">+ Antre</span></div>
+                      <div class="vd-res"><span class="vd-res__thumb"><svg focusable="false" aria-hidden="true"><use href="#i-play"/></svg></span><div class="vd-res__meta"><strong>Melukis Senja (Akustik) - Budi Doremi</strong><span>YouTube · 3:55</span></div><span class="vd-res__add">+ Antre</span></div>
+                      <div class="vd-res"><span class="vd-res__thumb"><svg focusable="false" aria-hidden="true"><use href="#i-play"/></svg></span><div class="vd-res__meta"><strong>Melukis Senja (Live) - Budi Doremi</strong><span>YouTube · 4:38</span></div><span class="vd-res__add">+ Antre</span></div>
+                    </div>
+                    <div class="vd-tabqueue">
+                      <p class="vd-minih"><strong>Antrean</strong><span>3 lagu</span></p>
+                      <div class="vd-qitem"><span class="n">1</span><span class="qt">Runtuh - Feby Putri</span><span class="rm">Hapus</span></div>
+                      <div class="vd-qitem"><span class="n">2</span><span class="qt">Hati-Hati di Jalan - Tulus</span><span class="rm">Hapus</span></div>
+                      <div class="vd-qitem"><span class="n">3</span><span class="qt">Sial - Mahalini</span><span class="rm">Hapus</span></div>
+                    </div>
+                  </div>
+                  <div class="vd-tabplayer">
+                    <span class="vd-tabplayer__cover"><svg focusable="false" aria-hidden="true"><use href="#i-note"/></svg></span>
+                    <div class="vd-tabplayer__meta">
+                      <strong>Melukis Senja - Budi Doremi</strong>
+                      <span>Diputar · Volume 100%</span>
+                      <div class="vd-tabplayer__progress"><span></span></div>
+                    </div>
+                    <div class="vd-tabplayer__btns"><span>Jeda</span><span>Lewati</span><span class="is-pri">Antre</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption class="vd-caption">Ilustrasi tampilan - nominal hanya contoh.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 LAYAR TV -->
+    <section class="vd-section vd-section--dark" id="layar-tv" aria-labelledby="tv-title">
+      <div class="vd-wrap">
+        <div class="vd-split">
+          <div class="vd-copy">
+            <p class="vd-kicker">Layar TV ruangan</p>
+            <h2 class="vd-h2" id="tv-title">Layar besar yang <em>menjual pengalaman</em>.</h2>
+            <p class="vd-lede">Room Client mengubah TV atau mini PC ruangan jadi layar karaoke: timer, lagu berjalan, antrean, dan status koneksi, semuanya terbaca dari sofa.</p>
+            <ul class="vd-points" role="list">
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-clock"/></svg></span><div><strong>Timer raksasa</strong><p>Sisa waktu terbaca jelas dan berubah peringatan di menit-menit akhir.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-note"/></svg></span><div><strong>Lagu &amp; antrean</strong><p>Judul, penyanyi, dan daftar lagu berikutnya.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-palette"/></svg></span><div><strong>Logo &amp; nama site</strong><p>Tampil di header layar dan panel menunggu sesi.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-wifi"/></svg></span><div><strong>Koneksi terpantau</strong><p>Status online atau offline selalu tampil di layar.</p></div></li>
+            </ul>
+          </div>
+
+          <figure class="vd-figure">
+            <div class="vd-mockup vd-tv vd-tv--lg" aria-hidden="true">
+              <div class="vd-tv__screen">
+                <div class="vd-tv__top">
+                  <div class="vd-tv__id">
+                    <img src="assets/void-wordmark-light.png" alt="">
+                    <span class="vd-tv__sep"></span>
+                    <span class="vd-tv__site"><strong>Void Karaoke Harmoni</strong><span>Room 03 · VIP</span></span>
+                  </div>
+                  <div class="vd-tv__right"><span class="vd-online"><i></i>Online</span><span>20:14</span></div>
+                </div>
+                <div class="vd-tv__grid">
+                  <div>
+                    <p class="vd-tv__label">Sisa waktu</p>
+                    <p class="vd-tv__timer-val">01:12:40</p>
+                    <div class="vd-tv__bar"><span></span></div>
+                    <div class="vd-tv__now">
+                      <p class="vd-tv__label">Sedang diputar</p>
+                      <p class="vd-tv__song">Melukis Senja</p>
+                      <p class="vd-tv__meta"><b>Budi Doremi</b> · Volume 100%</p>
+                    </div>
+                  </div>
+                  <div class="vd-tv__queue">
+                    <p class="vd-tv__qhead">Antrean <span>3 lagu</span></p>
+                    <ul class="vd-tv__qlist" role="list">
+                      <li><span class="n">01</span><span>Runtuh - Feby Putri</span></li>
+                      <li><span class="n">02</span><span>Hati-Hati di Jalan - Tulus</span></li>
+                      <li><span class="n">03</span><span>Sial - Mahalini</span></li>
+                    </ul>
+                  </div>
+                </div>
+                <div class="vd-tv__foot"><span>Room 03 · VIP</span><span>Pilih lagu dari tablet ruangan</span></div>
+              </div>
+            </div>
+            <figcaption class="vd-caption">Ilustrasi tampilan - nominal hanya contoh.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 PANGGILAN WAITRESS -->
+    <section class="vd-section" id="panggilan-waitress" aria-labelledby="waitress-title">
+      <div class="vd-wrap">
+        <p class="vd-kicker">Panggilan waitress</p>
+        <h2 class="vd-h2" id="waitress-title">Panggilan tidak lagi <em>tenggelam di keramaian</em>.</h2>
+        <p class="vd-lede">Tamu menekan Panggil Waitress di tablet. Perangkat kasir berbunyi dan menampilkan nomor ruangan, lalu semua staf melihat panggilan yang sama sampai ditandai selesai.</p>
+
+        <figure class="vd-figure">
+          <div class="vd-mockup vd-wr-stage" aria-hidden="true">
+            <div class="vd-wr-left">
+              <div class="vd-dialog">
+                <div class="vd-modal__head"><p class="vd-mock-h">Panggil Waitress?</p><span class="vd-x">×</span></div>
+                <div class="vd-dialog__body">Panggil waitress ke <strong>Room 03</strong>?</div>
+                <div class="vd-modal__foot"><span class="vd-btn-s">Batal</span><span class="vd-btn-s vd-btn-s--pri">Panggil</span></div>
+              </div>
+              <p class="vd-toast"><svg focusable="false" aria-hidden="true"><use href="#i-check"/></svg>Waitress dipanggil.</p>
+            </div>
+            <div class="vd-panel">
+              <div class="vd-panel__head"><p class="vd-mock-h">Panggilan Waitress</p><span class="vd-badge-count">1 menunggu</span></div>
+              <div class="vd-panel__item">
+                <span class="vd-bell"><svg focusable="false" aria-hidden="true"><use href="#i-bell"/></svg></span>
+                <div class="vd-panel__who"><strong>Room 03 · VIP</strong><span>Dipanggil 20:16 · lonceng tiap 30 detik</span></div>
+                <span class="vd-btn-s vd-btn-s--pri">Selesai</span>
+              </div>
+            </div>
+          </div>
+          <figcaption class="vd-caption">Ilustrasi tampilan - nominal hanya contoh. Dialog di tablet, panel dan toast di perangkat kasir.</figcaption>
+        </figure>
+
+        <div class="vd-facts">
+          <div class="vd-fact"><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-bell"/></svg></span><div><strong>Lonceng berulang tiap 30 detik</strong><p>Selama panggilan belum ditandai selesai, perangkat kasir terus berbunyi.</p></div></div>
+          <div class="vd-fact"><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-grid"/></svg></span><div><strong>Panel di semua halaman</strong><p>Pindah menu di portal kasir tidak membuat panggilan terlewat.</p></div></div>
+          <div class="vd-fact"><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-note"/></svg></span><div><strong>Waitress tanpa akun</strong><p>Staf ruangan cukup mendatangi nomor ruangan; tidak perlu login.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 BRANDING -->
+    <section class="vd-section vd-section--white" id="branding" aria-labelledby="branding-title">
+      <div class="vd-wrap">
+        <div class="vd-split">
+          <div class="vd-copy">
+            <p class="vd-kicker">Branding</p>
+            <h2 class="vd-h2" id="branding-title">Tampil sebagai <em>brand Anda</em>, bukan brand kami.</h2>
+            <p class="vd-lede">Unggah logo dan isi nama site sekali. Logo itu yang dilihat tamu di halaman login kasir, pairing tablet, dan layar ruangan, bukan logo kami.</p>
+            <ul class="vd-points" role="list">
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-upload"/></svg></span><div><strong>Satu unggahan, banyak layar</strong><p>Portal kasir, pairing tablet, dan Room Client memakai logo yang sama.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-palette"/></svg></span><div><strong>Nama site, tagline, warna, footer struk</strong><p>Semua diatur dari satu menu Branding dan dipakai di dashboard serta struk.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-upload"/></svg></span><div><strong>Tanpa desainer</strong><p>PNG, JPEG, atau WebP maksimal 1 MB, langsung tersimpan di server site.</p></div></li>
+            </ul>
+          </div>
+
+          <figure class="vd-figure">
+            <div class="vd-mockup vd-brandstack" aria-hidden="true">
+              <div class="vd-brandcard">
+                <p class="vd-mock-h">Branding</p>
+                <p class="vd-brandcard__sub">Logo, nama site, tagline, warna, dan footer struk.</p>
+                <div class="vd-bupload">
+                  <img src="assets/void-wordmark.png" alt="">
+                  <span class="vd-btn-s">Unggah Logo</span>
+                </div>
+                <div class="vd-bfields">
+                  <div><span class="vd-label">Nama Site</span><div class="vd-input">Void Karaoke Harmoni</div></div>
+                  <div><span class="vd-label">Tagline</span><div class="vd-input">Nyanyi sepuasnya</div></div>
+                  <div><span class="vd-label">Warna Primer</span><div class="vd-input"><i class="vd-swatch vd-swatch--orange"></i>#FF5A1F</div></div>
+                  <div><span class="vd-label">Warna Sekunder</span><div class="vd-input"><i class="vd-swatch vd-swatch--navy"></i>#111827</div></div>
+                  <div class="vd-bfields__wide"><span class="vd-label">Footer Struk</span><div class="vd-input">Terima kasih telah berkaraoke!</div></div>
+                </div>
+                <div class="vd-brandcard__actions"><span class="vd-btn-s vd-btn-s--pri">Simpan Branding</span></div>
+              </div>
+              <div class="vd-tv vd-tv--mini">
+                <div class="vd-tv__top">
+                  <div class="vd-tv__id">
+                    <img src="assets/void-wordmark-light.png" alt="">
+                    <span class="vd-tv__sep"></span>
+                    <span class="vd-tv__site"><strong>Void Karaoke Harmoni</strong><span>Room 03 · VIP</span></span>
+                  </div>
+                  <div class="vd-tv__right"><span class="vd-online"><i></i>Online</span></div>
+                </div>
+                <div class="vd-tv__idle">
+                  <p class="vd-tv__label">Menunggu sesi aktif</p>
+                  <p class="vd-tv__song">Room 03 siap</p>
+                  <p class="vd-tv__meta"><b>Buka sesi dari portal kasir</b></p>
+                </div>
+              </div>
+            </div>
+            <figcaption class="vd-caption">Ilustrasi tampilan - nominal hanya contoh.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 ARSITEKTUR -->
+    <section class="vd-section vd-section--dark" id="arsitektur" aria-labelledby="arsitektur-title">
+      <div class="vd-wrap">
+        <div class="vd-split">
+          <div class="vd-copy">
+            <p class="vd-kicker">Cara kerjanya</p>
+            <h2 class="vd-h2" id="arsitektur-title">Cloud urus lisensi, <em>site tetap jalan sendiri</em>.</h2>
+            <p class="vd-lede">Server karaoke dipasang di lokasi Anda. Cloud hanya mengurus langganan, lisensi, dan ringkasan monitoring, bukan jalannya lagu.</p>
+            <ul class="vd-points" role="list">
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-wifi"/></svg></span><div><strong>Internet putus?</strong><p>Pencatatan sesi dan kontrol ruangan tetap jalan di jaringan lokal site; pemutaran video YouTube tetap membutuhkan internet.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-server"/></svg></span><div><strong>Data di site Anda</strong><p>Transaksi dan sesi tersimpan di server site, bukan di cloud kami.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-shield"/></svg></span><div><strong>Lisensi bertanda tangan</strong><p>Diterbitkan cloud dan diverifikasi Ed25519 di site.</p></div></li>
+            </ul>
+          </div>
+
+          <figure class="vd-figure">
+            <div class="vd-mockup vd-arch" aria-hidden="true">
+              <div class="vd-node">
+                <span class="vd-node__ic"><svg focusable="false" aria-hidden="true"><use href="#i-cloud"/></svg></span>
+                <div><strong>Void Cloud</strong><span>Superadmin · tenant, paket, invoice, lisensi, monitoring, audit</span></div>
+              </div>
+              <p class="vd-conn">Lisensi Ed25519 · sinkronisasi ringkas</p>
+              <div class="vd-node">
+                <span class="vd-node__ic"><svg focusable="false" aria-hidden="true"><use href="#i-server"/></svg></span>
+                <div><strong>Local Server di site</strong><span>Portal kasir, database, realtime, pencarian YouTube</span></div>
+              </div>
+              <p class="vd-conn">Jaringan lokal site</p>
+              <div class="vd-devs">
+                <div class="vd-dev"><svg focusable="false" aria-hidden="true"><use href="#i-tablet"/></svg><strong>Tablet ruangan</strong><span>Pilih lagu &amp; panggil waitress</span></div>
+                <div class="vd-dev"><svg focusable="false" aria-hidden="true"><use href="#i-tv"/></svg><strong>TV / mini PC</strong><span>Room Client</span></div>
+                <div class="vd-dev"><svg focusable="false" aria-hidden="true"><use href="#i-printer"/></svg><strong>Printer struk</strong><span>Cetak dari portal kasir</span></div>
+              </div>
+            </div>
+            <figcaption class="vd-caption">Diagram komponen, bukan tangkapan layar.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12 LAPORAN -->
+    <section class="vd-section" id="laporan" aria-labelledby="laporan-title">
+      <div class="vd-wrap">
+        <div class="vd-split">
+          <div class="vd-copy">
+            <p class="vd-kicker">Laporan</p>
+            <h2 class="vd-h2" id="laporan-title">Tahu ruangan mana yang <em>menghasilkan</em>.</h2>
+            <p class="vd-lede">Pilih rentang tanggal, kelompokkan per ruangan atau per kasir. Angkanya diambil dari transaksi yang benar-benar tercatat, bukan rekap manual.</p>
+            <ul class="vd-points" role="list">
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-clock"/></svg></span><div><strong>Rentang tanggal</strong><p>Pilih tanggal mulai dan selesai untuk rekap harian, mingguan, atau bulanan.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-chart"/></svg></span><div><strong>Per ruangan atau kasir</strong><p>Bandingkan performa ruangan dan shift kasir.</p></div></li>
+              <li><span class="vd-point-ic"><svg aria-hidden="true" focusable="false"><use href="#i-card"/></svg></span><div><strong>Pendapatan &amp; jumlah</strong><p>Total sesi, total transaksi, dan pendapatan per kelompok.</p></div></li>
+            </ul>
+          </div>
+
+          <figure class="vd-figure">
+            <div class="vd-mockup vd-browser" aria-hidden="true">
+              <div class="vd-browser__bar"><i></i><i></i><i></i><span class="vd-url">kasir.void.local/reports</span></div>
+              <div class="vd-report">
+                <div class="vd-app__head">
+                  <div><p class="vd-mock-h">Laporan</p><p class="vd-mock-sub">Rekap sesi, transaksi, dan pendapatan.</p></div>
+                  <span class="vd-btn-s">Muat ulang</span>
+                </div>
+                <div class="vd-filters">
+                  <div><span class="vd-label">Dari Tanggal</span><div class="vd-input">14 Des 2026</div></div>
+                  <div><span class="vd-label">Sampai Tanggal</span><div class="vd-input">20 Des 2026</div></div>
+                  <div><span class="vd-label">Kelompokkan per</span><div class="vd-input">Ruangan</div></div>
+                  <span class="vd-cta-s">Terapkan</span>
+                </div>
+                <div class="vd-rstats">
+                  <div class="vd-rstat"><p class="k">Total sesi</p><p class="v">94</p><p class="h">7 hari terakhir</p></div>
+                  <div class="vd-rstat"><p class="k">Total transaksi</p><p class="v">102</p><p class="h">semua metode bayar</p></div>
+                  <div class="vd-rstat vd-rstat--accent"><p class="k">Total pendapatan</p><p class="v">Rp 12.400.000</p><p class="h">semua metode bayar</p></div>
+                </div>
+                <div class="vd-tablewrap">
+                  <table class="vd-table">
+                    <thead><tr><th scope="col">Ruangan</th><th scope="col">Sesi</th><th scope="col">Transaksi</th><th scope="col">Pendapatan</th></tr></thead>
+                    <tbody>
+                      <tr><td>Room 03 · VIP</td><td>24</td><td>26</td><td>Rp 3.600.000</td></tr>
+                      <tr><td>Room 01 · Reguler</td><td>21</td><td>23</td><td>Rp 2.500.000</td></tr>
+                      <tr><td>Room 05 · Reguler</td><td>19</td><td>21</td><td>Rp 2.200.000</td></tr>
+                      <tr><td>Room 07 · Keluarga</td><td>16</td><td>18</td><td>Rp 2.100.000</td></tr>
+                      <tr><td>Room 02 · Reguler</td><td>14</td><td>14</td><td>Rp 2.000.000</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="vd-meta"><span><b>Periode</b> 14-20 Des 2026</span><span><b>Kelompok</b> Ruangan</span><span><b>Kasir</b> Semua</span></p>
+              </div>
+            </div>
+            <figcaption class="vd-caption">Ilustrasi tampilan - nominal hanya contoh.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13 PAKET -->
+    <section class="vd-section vd-section--white" id="paket" aria-labelledby="paket-title">
+      <div class="vd-wrap">
+        <p class="vd-kicker">Paket</p>
+        <h2 class="vd-h2" id="paket-title">Harga flat per site, <em>tanpa potongan per lagu</em>.</h2>
+        <p class="vd-lede">Bayar bulanan sesuai jumlah ruangan. Harga, batas ruangan, dan fitur diambil langsung dari katalog paket publik saat halaman ini dibuka.</p>
+
+        <div class="vd-plans" id="paket-daftar" aria-live="polite">
+          <div class="vd-plans-state" role="status">
+            <p>Memuat paket langganan...</p>
+          </div>
+        </div>
+        <noscript>
+          <p class="vd-plans-state">Aktifkan JavaScript untuk memuat daftar paket terbaru dari katalog publik.</p>
+        </noscript>
+        <p class="vd-note"><svg aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span>Harga dan batas ruangan di atas dibaca langsung dari katalog paket publik saat halaman ini dibuka.</span></p>
+        <p class="vd-paket-link"><a href="/#paket">Lihat ringkasan paket di landing</a></p>
+
+        <ul class="vd-strip" role="list">
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Tanpa biaya per lagu</li>
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Tanpa biaya per tamu</li>
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Harga &amp; fitur mengikuti paket aktif di cloud</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 14 VENUE -->
+    <section class="vd-section" id="venue" aria-labelledby="venue-title">
+      <div class="vd-wrap">
+        <p class="vd-kicker">Cocok untuk</p>
+        <h2 class="vd-h2" id="venue-title">Dipakai di <em>berbagai jenis tempat</em>.</h2>
+        <p class="vd-lede">Selama ada ruangan, TV, dan tamu yang ingin bernyanyi, alurnya sama: buka sesi, pilih lagu, tutup sesi.</p>
+        <div class="vd-venues">
+          <article class="vd-venue">
+            <span class="vd-venue__num">01</span>
+            <h3>Karaoke keluarga</h3>
+            <p>Tamu datang dengan anak-anak. Tablet membuat mereka bisa mencari lagu sendiri tanpa memanggil staf berkali-kali.</p>
+          </article>
+          <article class="vd-venue">
+            <span class="vd-venue__num">02</span>
+            <h3>Kafe &amp; restoran</h3>
+            <p>Ruangan yang sudah ada jadi sumber pendapatan tambahan, dengan timer dan struk yang jelas.</p>
+          </article>
+          <article class="vd-venue">
+            <span class="vd-venue__num">03</span>
+            <h3>Hotel &amp; resort</h3>
+            <p>Tamu memakai sendiri tanpa briefing panjang. Branding mengikuti nama hotel, bukan nama sistem.</p>
+          </article>
+          <article class="vd-venue">
+            <span class="vd-venue__num">04</span>
+            <h3>Lounge &amp; tempat hiburan</h3>
+            <p>Banyak ruangan, satu panel kasir. Panggilan waitress dan laporan per ruangan membantu shift malam.</p>
+          </article>
+        </div>
+        <p class="vd-note"><svg aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Satu site bisa punya beberapa ruangan sekaligus, jumlahnya mengikuti paket yang aktif.</p>
+      </div>
+    </section>
+
+    <!-- 15 PENUTUP -->
+    <section class="vd-section vd-section--dark vd-close" id="penutup" aria-labelledby="penutup-title">
+      <div class="vd-wrap">
+        <p class="vd-kicker">Langkah berikutnya</p>
+        <h2 class="vd-h2" id="penutup-title">Siap menata alur karaoke <em>di venue Anda?</em></h2>
+        <p class="vd-lede">Halaman ini adalah demo produk statis untuk melihat tampilan tiap layar. Halaman promosi, fitur lengkap, paket langganan publik, dan kanal kontak resmi ada di landing.</p>
+        <div class="vd-actions">
+          <a class="vd-btn vd-btn--primary" href="/">Kembali ke landing<svg aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+          <a class="vd-btn vd-btn--outline" href="/#paket">Lihat paket di landing</a>
+        </div>
+        <p class="vd-close__note">Tidak ada formulir atau data yang dikirim dari halaman demo ini selain permintaan katalog paket publik.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="vd-footer">
+    <div class="vd-wrap vd-footer__inner">
+      <a class="vd-footer__brand" href="/" aria-label="Void, kembali ke landing">
+        <img src="assets/void-wordmark-light.png" alt="Void" width="96" height="30">
+      </a>
+      <nav aria-label="Menu footer demo">
+        <ul role="list">
+          <li><a href="/">Landing</a></li>
+          <li><a href="/#fitur">Fitur</a></li>
+          <li><a href="/#alur">Alur kerja</a></li>
+          <li><a href="/#paket">Paket</a></li>
+          <li><a href="/#kontak">Kontak</a></li>
+        </ul>
+      </nav>
+      <p>Halaman demo produk publik. 2026 Void.</p>
+    </div>
+  </footer>
+</body>
+</html>

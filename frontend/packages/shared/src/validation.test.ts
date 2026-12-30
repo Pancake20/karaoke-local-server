@@ -85,25 +85,53 @@ describe('form validation', () => {
 
     expect(
       validateSessionExtend({
-        duration_minutes: 60,
+        duration_minutes: 30,
         current_duration_minutes: 60,
+        role: 'cashier',
         payment_method: 'transfer',
       }),
     ).toEqual({});
     expect(
       validateSessionExtend({
-        duration_minutes: 30,
+        duration_minutes: 90,
         current_duration_minutes: 60,
+        role: 'cashier',
+        payment_method: 'transfer',
+      }),
+    ).toEqual({});
+    expect(
+      validateSessionExtend({
+        duration_minutes: 15,
+        current_duration_minutes: 60,
+        role: 'cashier',
         payment_method: 'transfer',
       }),
     ).toHaveProperty('duration_minutes');
     expect(
       validateSessionExtend({
-        duration_minutes: 90,
+        duration_minutes: 45,
         current_duration_minutes: 60,
+        role: 'cashier',
         payment_method: 'transfer',
       }),
     ).toHaveProperty('duration_minutes');
+    expect(
+      validateSessionExtend({
+        duration_minutes: 45,
+        current_duration_minutes: 60,
+        role: 'owner',
+        mode: 'paid',
+        payment_method: 'transfer',
+      }),
+    ).toEqual({});
+    expect(
+      validateSessionExtend({
+        duration_minutes: 15,
+        current_duration_minutes: 60,
+        role: 'owner',
+        mode: 'free',
+      }),
+    ).toEqual({});
     expect(
       validateSessionExtend({
         duration_minutes: 400,

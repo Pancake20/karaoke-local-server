@@ -619,7 +619,12 @@ class TransactionsReportsUsersTest extends TestCase
         ]);
 
         $this->assertSame(
-            ['active_sessions', 'available_rooms', 'occupied_rooms', 'maintenance_rooms', 'today_revenue', 'today_sessions', 'today_transactions'],
+            [
+                'active_sessions', 'available_rooms', 'occupied_rooms', 'maintenance_rooms',
+                'today_revenue', 'today_sessions', 'today_transactions',
+                'period_revenue', 'period_sessions', 'period_transactions',
+                'total_sold_minutes', 'total_sold_hours',
+            ],
             array_keys($dashboard->json('stats')),
         );
         $dashboard->assertJsonPath('stats.active_sessions', 1);
@@ -629,6 +634,8 @@ class TransactionsReportsUsersTest extends TestCase
         $dashboard->assertJsonPath('stats.today_revenue', 75000);
         $dashboard->assertJsonPath('stats.today_sessions', 2);
         $dashboard->assertJsonPath('stats.today_transactions', 1);
+        $dashboard->assertJsonPath('stats.total_sold_minutes', 120);
+        $dashboard->assertJsonPath('stats.total_sold_hours', 2);
         $dashboard->assertJsonPath('license.status', 'active');
         $this->assertStringEndsWith('+07:00', $dashboard->json('server_time'));
 

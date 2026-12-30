@@ -1172,6 +1172,38 @@ license until contact resumes, subject to the existing offline-grace policy.
 
 ## Changelog
 
+### v1.7.0 — 2026-12-30
+
+- **Simplified — F&B Fixed Categories (`food` | `drink`) (Local Server):**
+  - Removed custom category CRUD routes (`/api/local/fnb/categories` GET/POST/PUT/PATCH/DELETE).
+  - `fnb_items` adds a direct `category` column (`"food"` | `"drink"`, indexed, backfilled from `fnb_categories.group_type` on existing PostgreSQL databases) and makes `category_id` nullable so `php artisan migrate --force` succeeds on both fresh and existing databases without data loss.
+  - `GET /api/local/fnb/items` accepts optional query `category=food|drink` (and keeps `group_type=food|drink` alias) plus `active_only`.
+  - `POST /api/local/fnb/items` and `PUT/PATCH /api/local/fnb/items/{id}` (`role:owner` only) accept `category` (`"food"` | `"drink"`) directly without requiring `category_id`.
+  - `FnbItem` response includes `category` (`"food"` | `"drink"`), `category_label` (`"Makanan"` | `"Minuman"`), `group_type` (mirrors `category`), `category_name` (mirrors `category_label`), and nullable `category_id`.
+  - `GET /api/local/room/fnb/menu` returns `{ can_order, cooldown_seconds, items }` with active items directly (no dependency on custom `fnb_categories` rows).
+  - All existing F&B guarantees remain unchanged: `role:owner` enforcement on menu/stock/image mutations, `tracked`/`untracked` stock modes, atomic DB stock decrement on order creation, idempotent stock restore on rejection, cooldown `429`/`Retry-After`, and open-bill settlement at checkout.
+
+### v1.6.0 — 2026-12-30
+
+- **Added (additive) — F&B Menu & Stock (Local Server):**
+  - `GET /api/local/fnb/categories`, `GET /api/local/fnb/items` (portal `owner` + `cashier`).
+  - `POST/PATCH/PUT/DELETE /api/local/fnb/categories*`, `POST/PATCH/PUT/DELETE /api/local/fnb/items*`, `POST /api/local/fnb/items/{id}/image`, `DELETE /api/local/fnb/items/{id}/image` (`role:owner` only; cashier gets `403 forbidden`).
+  - Public image serving: `GET /api/local/fnb/items/{id}/image` (returns PNG/JPEG/WebP with cache headers).
+- **Added (additive) — Tablet F&B Ordering, Bill Breakdown & Extension Requests:**
+  - `GET /api/local/room/fnb/menu`, `POST /api/local/room/fnb/orders` (tablet device token, active session, unlocked, atomic stock decrement, cooldown 429 + `Retry-After`), `GET /api/local/room/bill`.
+  - `POST /api/local/room/extension-requests` (tablet device token, active session, unlocked, `duration_minutes` in `[30, 60, 90, 120]`, max 1 pending request per room -> `409 operation_rejected`).
+  - `RoomState` adds optional additive fields: `active_fnb_orders_count`, `pending_extension_request`, `latest_extension_request`, `session_bill`.
+- **Added (additive) — Portal Notification Center & Actions:**
+  - `GET /api/local/notifications/summary` (active F&B orders + pending extension requests).
+  - `GET /api/local/fnb/orders`, `POST /api/local/fnb/orders/{id}/process`, `POST /api/local/fnb/orders/{id}/deliver`, `POST /api/local/fnb/orders/{id}/reject` (requires `reason`, restores tracked stock atomically).
+  - `GET /api/local/extension-requests`, `POST /api/local/extension-requests/{id}/approve` (optional `payment_method`/`cash_received`/`note`; omitting `payment_method` adds to open bill checkout), `POST /api/local/extension-requests/{id}/reject` (requires `reason`).
+  - Private channel `site.notifications` (active portal users only) + events `fnb.order.changed` and `extension.request.changed` (also broadcast to `room.{roomId}`).
+- **Updated — Flexible Session Extension & Open-Bill Checkout:**
+  - `POST /api/local/sessions/{id}/extend`: Cashier requires `duration_minutes >= 30 && duration_minutes % 30 === 0` (max 360, `mode: "paid"` only; `mode: "free"` returns `403`). Owner accepts any integer `1..360` with `mode: "paid"` (prorata `round(rate_per_hour * minutes / 60)`, creates transaction/receipt, adds to sold hours, logged to audit) or `mode: "free"` (Rp 0, extends timer/broadcasts `room.state`, hidden from bill/receipt, excluded from sold hours, zero audit log / cloud sync).
+  - `POST /api/local/sessions/{id}/end`: prepaid sessions with `unpaid_bill_amount === 0` keep exact existing behavior (end without payment). Prepaid sessions with unpaid F&B or open-bill extension charges require `payment_method` (and `cash_received` for cash) to settle the open bill and return `{ session, transaction, receipt }`.
+- **Added (additive) — Dashboard Period Filter & Sold Hours:**
+  - `GET /api/local/dashboard` accepts optional `period` (`today|7d|30d|month|custom`), `from`, `to` and adds `stats.total_sold_minutes`, `stats.total_sold_hours`, `stats.period_revenue`, `stats.period_sessions`, `stats.period_transactions`, and `period` metadata alongside existing keys.
+
 ### v1.5.0 — 2026-12-19
 
 - **Clarified (additive):** `GET /api/local/room/youtube/search` caches

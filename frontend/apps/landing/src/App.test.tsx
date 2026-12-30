@@ -301,4 +301,117 @@ describe('Void landing page', () => {
       expect(svg.getAttribute('focusable')).toBe('false');
     }
   });
+
+  it('places the demo segment between workflow and venue with a link to the full demo', () => {
+    const { container } = renderPage();
+    const demo = container.querySelector<HTMLElement>('#demo');
+    expect(demo).not.toBeNull();
+    expect(demo?.tagName).toBe('SECTION');
+
+    const ids = Array.from(container.querySelectorAll<HTMLElement>('main > section')).map(
+      (section) => section.id,
+    );
+    expect(ids.indexOf('demo')).toBeGreaterThan(ids.indexOf('alur'));
+    expect(ids.indexOf('demo')).toBeLessThan(ids.indexOf('venue'));
+
+    const scoped = within(demo as HTMLElement);
+    const cta = scoped.getByRole('link', { name: 'Buka demo lengkap' });
+    expect(cta.getAttribute('href')).toBe('/demo/');
+  });
+
+  it('switches the four demo tabs by click, arrow keys, Home/End, Enter, and Space', () => {
+    const { container } = renderPage();
+    const demo = container.querySelector<HTMLElement>('#demo');
+    const scoped = within(demo as HTMLElement);
+
+    const tablist = scoped.getByRole('tablist', { name: 'Tampilan demo produk' });
+    const tabs = within(tablist).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Portal kasir',
+      'Tablet ruangan',
+      'Layar TV',
+      'Panggilan waitress',
+    ]);
+
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[0].tabIndex).toBe(0);
+    for (const tab of tabs.slice(1)) {
+      expect(tab.getAttribute('aria-selected')).toBe('false');
+      expect(tab.tabIndex).toBe(-1);
+    }
+
+    const panels = scoped.getAllByRole('tabpanel', { hidden: true });
+    expect(panels).toHaveLength(4);
+    for (const [index, tab] of tabs.entries()) {
+      const panel = panels[index];
+      expect(tab.getAttribute('aria-controls')).toBe(panel.id);
+      expect(panel.getAttribute('aria-labelledby')).toBe(tab.id);
+      expect(panel.hidden).toBe(index !== 0);
+    }
+    expect(scoped.getByRole('tabpanel', { name: 'Portal kasir' }).textContent).toContain(
+      'Pendapatan hari ini',
+    );
+    expect(panels[1].textContent).toContain('Cari lagu, penyanyi, atau kata kunci');
+    expect(panels[2].textContent).toContain('Sisa waktu');
+    expect(panels[3].textContent).toContain('Panggilan Waitress');
+
+    fireEvent.click(tabs[1]);
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[1].tabIndex).toBe(0);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+    expect(tabs[0].tabIndex).toBe(-1);
+    expect(panels[1].hidden).toBe(false);
+    expect(panels[0].hidden).toBe(true);
+
+    tabs[1].focus();
+    fireEvent.keyDown(tabs[1], { key: 'ArrowRight' });
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tabs[2]);
+
+    fireEvent.keyDown(tabs[2], { key: 'End' });
+    expect(tabs[3].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tabs[3]);
+
+    fireEvent.keyDown(tabs[3], { key: 'ArrowLeft' });
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tabs[2]);
+
+    fireEvent.keyDown(tabs[2], { key: 'Home' });
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tabs[0]);
+
+    fireEvent.keyDown(tabs[0], { key: ' ' });
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+
+    fireEvent.keyDown(tabs[1], { key: 'Enter' });
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(panels[1].hidden).toBe(false);
+  });
+
+  it('adds a Demo link to the desktop nav, mobile menu, and footer', () => {
+    const { container } = renderPage();
+    const desktopNav = screen.getByRole('navigation', { name: 'Menu utama' });
+    expect(within(desktopNav).getByRole('link', { name: 'Demo' }).getAttribute('href')).toBe(
+      '/demo/',
+    );
+
+    const mobileNav = container.querySelector<HTMLElement>('#menu-mobile');
+    expect(mobileNav?.querySelector('a[href="/demo/"]')?.textContent).toBe('Demo');
+
+    const footerNav = screen.getByRole('navigation', { name: 'Menu footer' });
+    expect(within(footerNav).getByRole('link', { name: 'Demo' }).getAttribute('href')).toBe(
+      '/demo/',
+    );
+  });
+
+  it('describes tablet song search without URL paste claims', () => {
+    const { container } = renderPage();
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/tempel|menempel/i);
+
+    const features = container.querySelector<HTMLElement>('#fitur');
+    expect(features?.textContent).toContain('judul, nama penyanyi, atau kata kunci');
+    const workflow = container.querySelector<HTMLElement>('#alur');
+    expect(workflow?.textContent).toContain('judul, penyanyi, atau kata kunci');
+  });
 });

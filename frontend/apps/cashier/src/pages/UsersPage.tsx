@@ -8,14 +8,15 @@ import {
   Badge,
   Button,
   CheckboxField,
-  ConfirmDialog,
   DataTable,
   Modal,
   PageHeader,
   Select,
   TextInput,
+  alertError,
+  alertSuccess,
+  confirmAction,
   useResource,
-  useToast,
 } from '@karaoke/ui';
 import type { Column } from '@karaoke/ui';
 import { api } from '../api';
@@ -23,26 +24,28 @@ import { api } from '../api';
 const ROLE_OPTIONS: readonly LocalRole[] = ['owner', 'cashier'];
 
 export function UsersPage({ currentUser }: { currentUser: LocalUser }) {
-  const toast = useToast();
   const { data, error, loading, reload } = useResource<LocalUser[]>(() => api.listUsers(), []);
   const [editing, setEditing] = useState<LocalUser | 'create' | null>(null);
-  const [deleting, setDeleting] = useState<LocalUser | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const handleDelete = async () => {
-    if (!deleting) return;
-    setBusy(true);
-    setDeleteError(null);
+  const handleDelete = async (user: LocalUser) => {
+    const confirmed = await confirmAction({
+      title: 'Hapus pengguna?',
+      text: `Pengguna "${user.name}" (${user.email}) akan dihapus. Owner aktif terakhir tidak dapat dihapus oleh sistem.`,
+      confirmLabel: 'Hapus Pengguna',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setDeletingId(user.id);
     try {
-      await api.deleteUser(deleting.id);
-      toast.notify(`Pengguna "${deleting.name}" dihapus.`, 'success');
-      setDeleting(null);
+      await api.deleteUser(user.id);
+      void alertSuccess(`Pengguna "${user.name}" dihapus.`);
       reload();
     } catch (caught) {
-      setDeleteError(errorMessage(caught));
+      void alertError(errorMessage(caught));
     } finally {
-      setBusy(false);
+      setDeletingId(null);
     }
   };
 
@@ -75,12 +78,9 @@ export function UsersPage({ currentUser }: { currentUser: LocalUser }) {
           <Button
             size="sm"
             variant="danger"
-            disabled={row.id === currentUser.id}
+            disabled={row.id === currentUser.id || deletingId === row.id}
             title={row.id === currentUser.id ? 'Tidak dapat menghapus akun sendiri' : undefined}
-            onClick={() => {
-              setDeleteError(null);
-              setDeleting(row);
-            }}
+            onClick={() => void handleDelete(row)}
           >
             Hapus
           </Button>
@@ -132,33 +132,12 @@ export function UsersPage({ currentUser }: { currentUser: LocalUser }) {
           user={editing === 'create' ? null : editing}
           onClose={() => setEditing(null)}
           onSaved={(saved, isCreate) => {
-            toast.notify(isCreate ? `Pengguna "${saved.name}" dibuat.` : `Pengguna "${saved.name}" diperbarui.`, 'success');
+            void alertSuccess(isCreate ? `Pengguna "${saved.name}" dibuat.` : `Pengguna "${saved.name}" diperbarui.`);
             setEditing(null);
             reload();
           }}
         />
       ) : null}
-
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        title="Hapus pengguna?"
-        message={
-          <div>
-            <p>
-              Pengguna <strong>{deleting?.name}</strong> ({deleting?.email}) akan dihapus. Owner aktif terakhir tidak
-              dapat dihapus oleh sistem.
-            </p>
-            {deleteError ? <Alert tone="danger">{deleteError}</Alert> : null}
-          </div>
-        }
-        confirmLabel="Hapus Pengguna"
-        loading={busy}
-        onConfirm={() => void handleDelete()}
-        onCancel={() => {
-          setDeleting(null);
-          setDeleteError(null);
-        }}
-      />
     </div>
   );
 }

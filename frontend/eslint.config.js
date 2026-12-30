@@ -20,4 +20,10 @@ export default tseslint.config(
       globals: globals.node,
     },
   },
+  {
+    files: ['apps/landing/public/demo/**/*.js'],
+    languageOptions: {
+      globals: globals.browser,
+    },
+  },
 );

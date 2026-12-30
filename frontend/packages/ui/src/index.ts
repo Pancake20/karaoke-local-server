@@ -6,11 +6,17 @@ export * from './AuthLayout';
 export * from './Badge';
 export {
   AuditLogIcon,
+  BellIcon,
+  BillIcon,
   BrandingIcon,
+  ClockPlusIcon,
   DashboardIcon,
   DevicesIcon,
+  FnbIcon,
   LicenseIcon,
   LogoutIcon,
+  MoonIcon,
+  MusicCatalogIcon,
   PlansIcon,
   PlaybackIcon,
   PlayCircleIcon,
@@ -24,11 +30,13 @@ export {
   SidebarToggleIcon,
   SiteIcon,
   SubscriptionIcon,
+  SunIcon,
   TelemetryIcon,
   TenantsIcon,
   TransactionsIcon,
   UsersIcon,
   VolumeIcon,
+  VolumeMuteIcon,
   WaitressIcon,
 } from './KaraokeIcons';
 export * from './Button';
@@ -41,5 +49,8 @@ export * from './Layout';
 export * from './Modal';
 export * from './router';
 export * from './Select';
+export * from './swal';
 export * from './Table';
+export * from './theme';
+export * from './ThemeToggle';
 export * from './Toast';

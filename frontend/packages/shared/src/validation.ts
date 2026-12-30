@@ -4,11 +4,13 @@ import {
   SESSION_BILLING_STEP_MINUTES,
   SESSION_EXTEND_MAX_MINUTES,
   SESSION_EXTEND_MIN_MINUTES,
+  SESSION_EXTEND_OWNER_MIN_MINUTES,
+  SESSION_EXTEND_STEP_MINUTES,
   SESSION_MAX_DURATION_MINUTES,
   SESSION_MIN_DURATION_MINUTES,
   YOUTUBE_QUERY_MAX_LENGTH,
 } from './constants';
-import type { PaymentMethod, RoomStatus, TenantStatus } from './types';
+import type { LocalRole, PaymentMethod, RoomStatus, SessionExtendMode, TenantStatus } from './types';
 import { isValidYouTubeVideoId, parseYouTubeUrl } from './youtube';
 
 export type FormErrors = Record<string, string>;
@@ -220,17 +222,68 @@ export function validateSessionStart(values: {
 export function validateSessionExtend(values: {
   duration_minutes: number;
   current_duration_minutes: number;
-  payment_method: PaymentMethod;
+  role?: LocalRole;
+  mode?: SessionExtendMode;
+  payment_method?: PaymentMethod;
   cash_received?: number;
   amount?: number;
 }): FormErrors {
   const errors: FormErrors = {};
-  if (!isPrepaidDuration(values.duration_minutes, SESSION_EXTEND_MIN_MINUTES, SESSION_EXTEND_MAX_MINUTES)) {
-    errors.duration_minutes = `Tambahan ${SESSION_EXTEND_MIN_MINUTES}–${SESSION_EXTEND_MAX_MINUTES} menit, kelipatan ${SESSION_BILLING_STEP_MINUTES} menit per perpanjangan.`;
-  } else if (values.current_duration_minutes + values.duration_minutes > SESSION_MAX_DURATION_MINUTES) {
-    errors.duration_minutes = `Total durasi tidak boleh melebihi ${SESSION_MAX_DURATION_MINUTES} menit.`;
+  const role = values.role ?? 'cashier';
+  const mode = values.mode ?? 'paid';
+
+  if (role === 'owner') {
+    if (!isIntegerInRange(values.duration_minutes, SESSION_EXTEND_OWNER_MIN_MINUTES, SESSION_EXTEND_MAX_MINUTES)) {
+      errors.duration_minutes = `Tambahan ${SESSION_EXTEND_OWNER_MIN_MINUTES} sampai ${SESSION_EXTEND_MAX_MINUTES} menit per perpanjangan.`;
+    } else if (values.current_duration_minutes + values.duration_minutes > SESSION_MAX_DURATION_MINUTES) {
+      errors.duration_minutes = `Total durasi tidak boleh melebihi ${SESSION_MAX_DURATION_MINUTES} menit.`;
+    }
+  } else {
+    const validCashierStep =
+      isIntegerInRange(values.duration_minutes, SESSION_EXTEND_MIN_MINUTES, SESSION_EXTEND_MAX_MINUTES) &&
+      values.duration_minutes % SESSION_EXTEND_STEP_MINUTES === 0;
+    if (!validCashierStep) {
+      errors.duration_minutes = `Kasir hanya dapat menambah ${SESSION_EXTEND_MIN_MINUTES} sampai ${SESSION_EXTEND_MAX_MINUTES} menit, kelipatan ${SESSION_EXTEND_STEP_MINUTES} menit.`;
+    } else if (values.current_duration_minutes + values.duration_minutes > SESSION_MAX_DURATION_MINUTES) {
+      errors.duration_minutes = `Total durasi tidak boleh melebihi ${SESSION_MAX_DURATION_MINUTES} menit.`;
+    }
   }
-  Object.assign(errors, validatePayment(values));
+
+  if (mode === 'paid') {
+    Object.assign(
+      errors,
+      validatePayment({
+        payment_method: (values.payment_method ?? '') as PaymentMethod,
+        cash_received: values.cash_received,
+        amount: values.amount,
+      }),
+    );
+  }
+  return errors;
+}
+
+export function validateFnbItemForm(values: {
+  category: string;
+  name: string;
+  price: number;
+  stock_mode: string;
+  stock_quantity: number;
+}): FormErrors {
+  const errors: FormErrors = {};
+  if (values.category !== 'food' && values.category !== 'drink') {
+    errors.category = 'Pilih kategori Makanan atau Minuman.';
+  }
+  const nameError = required(values.name, 'Nama item wajib diisi.');
+  if (nameError) errors.name = nameError;
+  if (!Number.isInteger(values.price) || values.price < 0) {
+    errors.price = 'Harga harus bilangan bulat tidak negatif.';
+  }
+  if (values.stock_mode !== 'tracked' && values.stock_mode !== 'untracked') {
+    errors.stock_mode = 'Pilih mode stok.';
+  }
+  if (values.stock_mode === 'tracked' && (!Number.isInteger(values.stock_quantity) || values.stock_quantity < 0)) {
+    errors.stock_quantity = 'Jumlah stok harus bilangan bulat >= 0.';
+  }
   return errors;
 }
 

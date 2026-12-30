@@ -116,4 +116,24 @@ describe('cashier OpenSessionPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ke Dashboard' }));
     expect(onNavigate).toHaveBeenCalledWith('/');
   });
+
+  it('shows 30-min presets only for cashier extend modal and free/paid modes for owner', async () => {
+    vi.mocked(api.getDashboard).mockResolvedValue(dashboardFixture());
+    const cashierView = renderPage('cashier');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Perpanjang' }));
+    expect(screen.getByRole('button', { name: '+30 menit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '+60 menit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '+90 menit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '+120 menit' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gratis / Kompensasi (Rp 0)' })).toBeNull();
+    cashierView.unmount();
+
+    renderPage('owner');
+    fireEvent.click(await screen.findByRole('button', { name: 'Perpanjang' }));
+    expect(screen.getByRole('button', { name: 'Berbayar (Prorata)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Gratis / Kompensasi (Rp 0)' }));
+    expect(screen.getByText('Kompensasi Gratis Owner')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tambah Durasi Gratis' })).toBeTruthy();
+  });
 });

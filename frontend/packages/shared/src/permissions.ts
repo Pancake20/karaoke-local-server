@@ -9,6 +9,8 @@ export type LocalPermission =
   | 'devices.view'
   | 'devices.manage'
   | 'sessions.operate'
+  | 'fnb.operate'
+  | 'fnb.manage'
   | 'transactions.view'
   | 'reports.view'
   | 'users.manage'
@@ -22,6 +24,7 @@ const CASHIER_PERMISSIONS: readonly LocalPermission[] = [
   'roomTypes.view',
   'devices.view',
   'sessions.operate',
+  'fnb.operate',
   'transactions.view',
   'license.view',
 ];
@@ -31,6 +34,7 @@ const OWNER_PERMISSIONS: readonly LocalPermission[] = [
   'rooms.manage',
   'roomTypes.manage',
   'devices.manage',
+  'fnb.manage',
   'reports.view',
   'users.manage',
   'branding.manage',

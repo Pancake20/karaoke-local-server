@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { errorMessage } from '@karaoke/api-client';
 import {
+  DASHBOARD_PERIOD_LABELS,
   LICENSE_INFO_STATUS_LABELS,
   ROOM_STATUS_LABELS,
   can,
@@ -9,7 +10,7 @@ import {
   formatNumberID,
   labelFor,
 } from '@karaoke/shared';
-import type { LocalRole, RoomSummary } from '@karaoke/shared';
+import type { DashboardPeriodPreset, LocalRole, RoomSummary } from '@karaoke/shared';
 import {
   Alert,
   Badge,
@@ -21,6 +22,7 @@ import {
   MetricCard,
   PageHeader,
   ProgressMeter,
+  TextInput,
   useToast,
 } from '@karaoke/ui';
 import type { Column } from '@karaoke/ui';
@@ -68,6 +70,18 @@ const roomColumns: Column<RoomSummary>[] = [
   },
 ];
 
+const PERIOD_PRESETS: readonly DashboardPeriodPreset[] = ['today', '7d', '30d', 'month', 'custom'];
+
+function formatSoldHours(totalMinutes: number | undefined, totalHours: number | undefined): string {
+  const hours =
+    typeof totalHours === 'number'
+      ? totalHours
+      : typeof totalMinutes === 'number'
+        ? Math.round((totalMinutes / 60) * 100) / 100
+        : 0;
+  return `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(hours)} jam`;
+}
+
 export function DashboardPage({
   role,
   onNavigate,
@@ -76,7 +90,12 @@ export function DashboardPage({
   onNavigate: (to: string) => void;
 }) {
   const toast = useToast();
-  const { data, error, loading, reload, realtimeStatus } = useDashboardData();
+  const [period, setPeriod] = useState<DashboardPeriodPreset>('today');
+  const [fromDate, setFromDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const { data, error, loading, reload, realtimeStatus } = useDashboardData(
+    period === 'custom' ? { period, from: fromDate, to: toDate } : { period },
+  );
   const [licenseRefreshing, setLicenseRefreshing] = useState(false);
   const [licenseError, setLicenseError] = useState<string | null>(null);
 
@@ -161,12 +180,44 @@ export function DashboardPage({
       ) : null}
 
       {data && stats && license ? (
-        <div className="kk-bento">
+        <>
+          <div className="kk-period-bar" role="region" aria-label="Filter periode dashboard">
+            <div className="kk-row" style={{ flexWrap: 'wrap' }}>
+              {PERIOD_PRESETS.map((preset) => (
+                <Button
+                  key={preset}
+                  size="sm"
+                  variant={period === preset ? 'primary' : 'secondary'}
+                  onClick={() => setPeriod(preset)}
+                >
+                  {labelFor(DASHBOARD_PERIOD_LABELS, preset)}
+                </Button>
+              ))}
+            </div>
+            {period === 'custom' ? (
+              <div className="kk-row" style={{ alignItems: 'flex-end' }}>
+                <TextInput
+                  label="Dari"
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                />
+                <TextInput
+                  label="Sampai"
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          <div className="kk-bento">
           <div className="kk-bento-item kk-bento-span-4">
             <MetricCard
-              label="Pendapatan Hari Ini"
-              value={formatIDR(stats.today_revenue)}
-              hint={`${formatNumberID(stats.today_transactions)} transaksi`}
+              label={period === 'today' ? 'Pendapatan Hari Ini' : 'Pendapatan Periode'}
+              value={formatIDR(stats.period_revenue ?? stats.today_revenue)}
+              hint={`${formatNumberID(stats.period_transactions ?? stats.today_transactions)} transaksi`}
               tone="accent"
             />
           </div>
@@ -188,7 +239,17 @@ export function DashboardPage({
           </div>
 
           <div className="kk-bento-item kk-bento-span-2">
-            <MetricCard label="Sesi Hari Ini" value={formatNumberID(stats.today_sessions)} />
+            <MetricCard
+              label={period === 'today' ? 'Sesi Hari Ini' : 'Total Sesi'}
+              value={formatNumberID(stats.period_sessions ?? stats.today_sessions)}
+            />
+          </div>
+          <div className="kk-bento-item kk-bento-span-2">
+            <MetricCard
+              label="Total Jam Terjual"
+              value={formatSoldHours(stats.total_sold_minutes, stats.total_sold_hours)}
+              hint={`${formatNumberID(stats.total_sold_minutes ?? 0)} menit berbayar`}
+            />
           </div>
           <div className="kk-bento-item kk-bento-span-4">
             <div className="kk-metric">
@@ -201,7 +262,7 @@ export function DashboardPage({
               />
             </div>
           </div>
-          <div className="kk-bento-item kk-bento-span-6">
+          <div className="kk-bento-item kk-bento-span-4">
             <Card title="Status Ruangan" subtitle="Jumlah ruangan menurut status saat ini.">
               <BarChart
                 items={roomChart}
@@ -285,6 +346,7 @@ export function DashboardPage({
             </Card>
           </div>
         </div>
+        </>
       ) : null}
     </div>
   );

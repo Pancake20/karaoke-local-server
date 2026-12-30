@@ -5,8 +5,12 @@ use App\Http\Controllers\Api\Local\AuthController;
 use App\Http\Controllers\Api\Local\BrandingController;
 use App\Http\Controllers\Api\Local\DashboardController;
 use App\Http\Controllers\Api\Local\DeviceController;
+use App\Http\Controllers\Api\Local\ExtensionRequestController;
+use App\Http\Controllers\Api\Local\FnbMenuController;
+use App\Http\Controllers\Api\Local\FnbOrderController;
 use App\Http\Controllers\Api\Local\HealthController;
 use App\Http\Controllers\Api\Local\LicenseController;
+use App\Http\Controllers\Api\Local\NotificationController;
 use App\Http\Controllers\Api\Local\ReportController;
 use App\Http\Controllers\Api\Local\RoomClientController;
 use App\Http\Controllers\Api\Local\RoomController;
@@ -31,6 +35,7 @@ Route::prefix('local')->group(function () {
     Route::post('devices/pair', [DeviceController::class, 'pair'])->middleware('throttle:pairing');
     Route::get('branding', [BrandingController::class, 'show']);
     Route::get('branding/logo', [BrandingController::class, 'logo']);
+    Route::get('fnb/items/{fnbItem}/image', [FnbMenuController::class, 'image']);
     Route::middleware(['auth.device', 'throttle:device'])->get('realtime/config', [RoomClientController::class, 'realtimeConfig']);
 
     // Room client / tablet (device token scoped to its room)
@@ -44,6 +49,10 @@ Route::prefix('local')->group(function () {
         Route::get('youtube/search', [YouTubeController::class, 'search']);
         Route::get('playback/source/{videoId}', [YouTubeController::class, 'source']);
         Route::post('waitress-calls', [WaitressCallController::class, 'store']);
+        Route::get('fnb/menu', [FnbOrderController::class, 'roomMenu']);
+        Route::post('fnb/orders', [FnbOrderController::class, 'store']);
+        Route::get('bill', [FnbOrderController::class, 'roomBill']);
+        Route::post('extension-requests', [ExtensionRequestController::class, 'store']);
     });
 
     // Signed local MP4 stream: no device auth, short-lived relative signature.
@@ -77,6 +86,7 @@ Route::prefix('local')->group(function () {
         Route::post('sessions/start', [SessionController::class, 'start']);
         Route::post('sessions', [SessionController::class, 'start']);
         Route::get('sessions/{session}', [SessionController::class, 'show']);
+        Route::get('sessions/{session}/bill', [SessionController::class, 'bill']);
         Route::post('sessions/{session}/extend', [SessionController::class, 'extend']);
         Route::post('sessions/{session}/end', [SessionController::class, 'end']);
 
@@ -89,9 +99,27 @@ Route::prefix('local')->group(function () {
         Route::get('waitress-calls', [WaitressCallController::class, 'index']);
         Route::post('waitress-calls/{waitressCall}/resolve', [WaitressCallController::class, 'resolve']);
 
+        Route::get('notifications/summary', [NotificationController::class, 'summary']);
+
+        Route::get('fnb/items', [FnbMenuController::class, 'items']);
+        Route::get('fnb/orders', [FnbOrderController::class, 'index']);
+        Route::post('fnb/orders/{fnbOrder}/process', [FnbOrderController::class, 'process']);
+        Route::post('fnb/orders/{fnbOrder}/deliver', [FnbOrderController::class, 'deliver']);
+        Route::post('fnb/orders/{fnbOrder}/reject', [FnbOrderController::class, 'reject']);
+
+        Route::get('extension-requests', [ExtensionRequestController::class, 'index']);
+        Route::post('extension-requests/{extensionRequest}/approve', [ExtensionRequestController::class, 'approve']);
+        Route::post('extension-requests/{extensionRequest}/reject', [ExtensionRequestController::class, 'reject']);
+
         Route::middleware('role:owner')->group(function () {
             Route::get('reports', [ReportController::class, 'index']);
             Route::get('audit-logs', [AuditLogController::class, 'index']);
+
+            Route::post('fnb/items', [FnbMenuController::class, 'storeItem']);
+            Route::match(['put', 'patch'], 'fnb/items/{fnbItem}', [FnbMenuController::class, 'updateItem']);
+            Route::delete('fnb/items/{fnbItem}', [FnbMenuController::class, 'destroyItem']);
+            Route::post('fnb/items/{fnbItem}/image', [FnbMenuController::class, 'uploadImage']);
+            Route::delete('fnb/items/{fnbItem}/image', [FnbMenuController::class, 'deleteImage']);
 
             Route::get('users', [UserController::class, 'index']);
             Route::post('users', [UserController::class, 'store']);

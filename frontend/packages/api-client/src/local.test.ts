@@ -362,7 +362,7 @@ describe('LocalClient room device endpoints and sessions', () => {
     expect(calls[2].headers['Idempotency-Key']).toBe('end-1');
     expect(started.transaction.id).toBe('t1');
     expect(started.receipt.receipt_number).toBe('INV-20261217-0001');
-    expect(extended.receipt.receipt_number).toBe('INV-20261217-0002');
+    expect(extended.receipt?.receipt_number).toBe('INV-20261217-0002');
     expect(ended.session.is_prepaid).toBe(true);
     expect(ended.receipt).toBeUndefined();
   });

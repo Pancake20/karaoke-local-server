@@ -2,11 +2,15 @@
 
 namespace App\Services;
 
+use App\Events\ExtensionRequestChanged;
+use App\Events\FnbOrderChanged;
 use App\Events\RoomStateChanged;
 use App\Events\SiteMonitoringChanged;
 use App\Events\WaitressCallChanged;
+use App\Models\FnbOrder;
 use App\Models\KaraokeSession;
 use App\Models\Room;
+use App\Models\SessionExtensionRequest;
 use App\Models\WaitressCall;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -93,6 +97,66 @@ final class Realtime
         } catch (Throwable $exception) {
             Log::warning('waitress.call broadcast failed', [
                 'waitress_call_id' => $call->id,
+                'action' => $action,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Broadcast an F&B order change to private-site.notifications and private-room.{roomId}.
+     */
+    public static function fnbOrder(FnbOrder $order, string $action = 'created'): void
+    {
+        $order = $order->fresh(['room', 'items', 'processedBy', 'deliveredBy', 'rejectedBy']);
+
+        if (! $order) {
+            return;
+        }
+
+        $payload = Presented::fnbOrder($order);
+        $room = $order->room;
+
+        try {
+            event(new FnbOrderChanged(
+                $action,
+                $payload,
+                $room?->id ?? (string) $order->room_id,
+                $room?->name ?? '',
+            ));
+        } catch (Throwable $exception) {
+            Log::warning('fnb.order.changed broadcast failed', [
+                'fnb_order_id' => $order->id,
+                'action' => $action,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Broadcast a session extension request change to private-site.notifications and private-room.{roomId}.
+     */
+    public static function extensionRequest(SessionExtensionRequest $request, string $action = 'created'): void
+    {
+        $request = $request->fresh(['room', 'resolvedBy']);
+
+        if (! $request) {
+            return;
+        }
+
+        $payload = Presented::extensionRequest($request);
+        $room = $request->room;
+
+        try {
+            event(new ExtensionRequestChanged(
+                $action,
+                $payload,
+                $room?->id ?? (string) $request->room_id,
+                $room?->name ?? '',
+            ));
+        } catch (Throwable $exception) {
+            Log::warning('extension.request.changed broadcast failed', [
+                'extension_request_id' => $request->id,
                 'action' => $action,
                 'error' => $exception->getMessage(),
             ]);

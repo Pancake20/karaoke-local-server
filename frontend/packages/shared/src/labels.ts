@@ -1,4 +1,9 @@
 import type {
+  DashboardPeriodPreset,
+  ExtensionRequestStatus,
+  FnbGroupType,
+  FnbOrderStatus,
+  FnbStockMode,
   InvoiceStatus,
   LicenseInfoStatus,
   LicenseStatus,
@@ -103,6 +108,38 @@ export const DEVICE_TYPE_LABELS = {
   room_client: 'Room Client',
   tablet: 'Tablet',
 } as const;
+
+export const FNB_GROUP_LABELS: Record<FnbGroupType, string> = {
+  drink: 'Minuman',
+  food: 'Makanan',
+};
+
+export const FNB_STOCK_MODE_LABELS: Record<FnbStockMode, string> = {
+  tracked: 'Stok Terukur',
+  untracked: 'Tersedia / Habis',
+};
+
+export const FNB_ORDER_STATUS_LABELS: Record<FnbOrderStatus, string> = {
+  pending: 'Menunggu',
+  processing: 'Diproses',
+  delivered: 'Diantar',
+  rejected: 'Ditolak',
+};
+
+export const EXTENSION_REQUEST_STATUS_LABELS: Record<ExtensionRequestStatus, string> = {
+  pending: 'Menunggu konfirmasi kasir',
+  approved: 'Disetujui',
+  rejected: 'Ditolak',
+  cancelled: 'Dibatalkan',
+};
+
+export const DASHBOARD_PERIOD_LABELS: Record<DashboardPeriodPreset, string> = {
+  today: 'Hari Ini',
+  '7d': '7 Hari Terakhir',
+  '30d': '30 Hari Terakhir',
+  month: 'Bulan Ini',
+  custom: 'Rentang Tanggal',
+};
 
 export function labelFor<T extends string>(labels: Record<T, string>, value: string): string {
   return (labels as Record<string, string>)[value] ?? value;

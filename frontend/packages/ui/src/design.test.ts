@@ -11,6 +11,9 @@ const changedDesignFiles = [
   './styles.css',
   './AuthLayout.tsx',
   './KaraokeIcons.tsx',
+  './theme.ts',
+  './ThemeToggle.tsx',
+  './ThemeToggle.test.tsx',
   './index.ts',
   './design.test.ts',
   '../../../apps/superadmin/src/pages/LoginPage.tsx',
@@ -64,9 +67,17 @@ describe('dashboard operasional modern theme', () => {
     }
   });
 
-  it('defines the Dashboard Operasional Modern tokens', () => {
+  it('defines both Dark Mode default and Light Mode tokens', () => {
     const css = read('./styles.css').toLowerCase();
     for (const token of [
+      "color-scheme: dark",
+      "[data-theme='dark']",
+      '--kk-bg: #0b1120',
+      '--kk-surface: #111827',
+      '--kk-text: #f9fafb',
+      '--kk-accent-strong: #fb923c',
+      "[data-theme='light']",
+      "color-scheme: light",
       '--kk-bg: #f3f4f6',
       '--kk-bg-soft: #f9fafb',
       '--kk-surface: #ffffff',
@@ -88,6 +99,18 @@ describe('dashboard operasional modern theme', () => {
       "--kk-font-display: 'inter variable'",
     ]) {
       expect(css).toContain(token);
+    }
+  });
+
+  it('initializes dark mode before React mount in cashier, tablet, and superadmin html', () => {
+    for (const htmlPath of [
+      '../../../apps/cashier/index.html',
+      '../../../apps/tablet/index.html',
+      '../../../apps/superadmin/index.html',
+    ]) {
+      const html = read(htmlPath);
+      expect(html).toContain('data-theme="dark"');
+      expect(html).toContain('void.theme');
     }
   });
 

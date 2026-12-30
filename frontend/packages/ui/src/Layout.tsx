@@ -2,7 +2,10 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import voidIcon from './assets/void-icon.png';
 import voidWordmark from './assets/void-wordmark.png';
+import voidWordmarkLight from './assets/void-wordmark-light.png';
 import { LogoutIcon, SidebarToggleIcon } from './KaraokeIcons';
+import { useTheme } from './theme';
+import { ThemeToggle } from './ThemeToggle';
 
 export interface NavItem {
   href: string;
@@ -21,6 +24,7 @@ export interface AppShellProps {
   basePath?: string;
   user?: { name: string; roleLabel?: string };
   onLogout?: () => void;
+  topbar?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }
@@ -65,10 +69,13 @@ export function AppShell({
   basePath = '/',
   user,
   onLogout,
+  topbar,
   footer,
   children,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(readCollapsedPreference);
+  const { theme } = useTheme();
+  const brandWordmark = theme === 'dark' ? voidWordmarkLight : voidWordmark;
   const brandLabel =
     (typeof brand === 'string' && brand.trim().length > 0 ? brand.trim() : '') ||
     (brandMark && brandMark.trim().length > 0 ? brandMark.trim() : '') ||
@@ -93,7 +100,7 @@ export function AppShell({
           <div className="kk-brand-text">
             <img
               className="kk-brand-wordmark"
-              src={voidWordmark}
+              src={brandWordmark}
               alt={brandLabel}
               width={83}
               height={26}
@@ -166,7 +173,13 @@ export function AppShell({
         ) : null}
         {footer ? <div className="kk-sidebar-footer">{footer}</div> : null}
       </aside>
-      <main className="kk-main">{children}</main>
+      <main className="kk-main">
+        <div className="kk-shell-topbar">
+          {topbar}
+          <ThemeToggle />
+        </div>
+        {children}
+      </main>
     </div>
   );
 }

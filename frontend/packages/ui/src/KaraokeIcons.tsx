@@ -291,6 +291,81 @@ export function WaitressIcon({ className }: IconProps) {
   );
 }
 
+export function FnbIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <path d="M5 10h10v4a5 5 0 0 1-10 0v-4z" />
+      <path d="M15 11h2.2a2.2 2.2 0 0 1 0 4.4H15" />
+      <path d="M7 6.5c0-1 .8-1.5.8-2.5M11 6.5c0-1 .8-1.5.8-2.5" />
+      <path d="M4.5 19.5h11" />
+    </NavIcon>
+  );
+}
+
+export function BillIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <path d="M6 3.5h12v17l-2.5-1.4-2.5 1.4-2.5-1.4-2.5 1.4-2-1.4V3.5z" />
+      <path d="M9 8.5h6M9 12h6M9 15.5h3.5" />
+    </NavIcon>
+  );
+}
+
+export function ClockPlusIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <circle cx="11" cy="12" r="7.5" />
+      <path d="M11 8v4l2.5 1.5" />
+      <path d="M18.5 15.5v5M16 18h5" />
+    </NavIcon>
+  );
+}
+
+export function BellIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <path d="M6 16.5h12l-1.4-2.3a5.5 5.5 0 0 1-.8-2.9V9.8a3.8 3.8 0 0 0-7.6 0v1.5a5.5 5.5 0 0 1-.8 2.9L6 16.5z" />
+      <path d="M10.2 19.5a2 2 0 0 0 3.6 0" />
+    </NavIcon>
+  );
+}
+
+export function VolumeMuteIcon({ className }: IconProps) {
+  return (
+    <LineIcon className={className}>
+      <path d="M4 10v4h3l4 3.5V6.5L7 10H4z" />
+      <path d="M15.5 9.5l4.5 5M20 9.5l-4.5 5" />
+    </LineIcon>
+  );
+}
+
+export function MusicCatalogIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <path d="M9 17.5a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0z" />
+      <path d="M19 15.5a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0z" />
+      <path d="M9 17.5V6.2l10-1.7v11" />
+    </NavIcon>
+  );
+}
+
+export function SunIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </NavIcon>
+  );
+}
+
+export function MoonIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <path d="M20 14.5A7.5 7.5 0 0 1 9.5 4a7.5 7.5 0 1 0 10.5 10.5z" />
+    </NavIcon>
+  );
+}
+
 export function KaraokeVignette() {
   return (
     <div className="kk-auth-vignette" aria-hidden="true">

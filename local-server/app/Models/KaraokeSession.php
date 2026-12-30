@@ -20,6 +20,9 @@ class KaraokeSession extends BaseModel
         'cashier_id',
         'status',
         'duration_minutes',
+        'initial_duration_minutes',
+        'paid_duration_minutes',
+        'free_duration_minutes',
         'rate_per_hour',
         'started_at',
         'scheduled_end_at',
@@ -32,6 +35,9 @@ class KaraokeSession extends BaseModel
     {
         return [
             'duration_minutes' => 'integer',
+            'initial_duration_minutes' => 'integer',
+            'paid_duration_minutes' => 'integer',
+            'free_duration_minutes' => 'integer',
             'rate_per_hour' => 'integer',
             'total_amount' => 'integer',
             'started_at' => 'datetime',
@@ -39,6 +45,18 @@ class KaraokeSession extends BaseModel
             'actual_end_at' => 'datetime',
             'warning_sent_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (KaraokeSession $session) {
+            if ($session->initial_duration_minutes === null && $session->duration_minutes !== null) {
+                $session->initial_duration_minutes = (int) $session->duration_minutes;
+            }
+            if (($session->paid_duration_minutes === null || $session->paid_duration_minutes === 0) && $session->duration_minutes !== null) {
+                $session->paid_duration_minutes = (int) $session->duration_minutes;
+            }
+        });
     }
 
     public function room(): BelongsTo
@@ -69,6 +87,41 @@ class KaraokeSession extends BaseModel
     public function waitressCalls(): HasMany
     {
         return $this->hasMany(WaitressCall::class, 'karaoke_session_id');
+    }
+
+    public function fnbOrders(): HasMany
+    {
+        return $this->hasMany(FnbOrder::class, 'karaoke_session_id')->orderByDesc('ordered_at')->orderByDesc('id');
+    }
+
+    public function paidExtensions(): HasMany
+    {
+        return $this->hasMany(SessionExtension::class, 'karaoke_session_id')->orderBy('created_at');
+    }
+
+    public function extensionRequests(): HasMany
+    {
+        return $this->hasMany(SessionExtensionRequest::class, 'karaoke_session_id')->orderByDesc('requested_at')->orderByDesc('id');
+    }
+
+    public function unpaidFnbAmount(): int
+    {
+        return (int) $this->fnbOrders()
+            ->where('status', '!=', FnbOrder::STATUS_REJECTED)
+            ->where('is_settled', false)
+            ->sum('subtotal_amount');
+    }
+
+    public function unpaidExtensionAmount(): int
+    {
+        return (int) $this->paidExtensions()
+            ->where('is_paid', false)
+            ->sum('amount');
+    }
+
+    public function unpaidOpenBillAmount(): int
+    {
+        return $this->unpaidFnbAmount() + $this->unpaidExtensionAmount();
     }
 
     /**

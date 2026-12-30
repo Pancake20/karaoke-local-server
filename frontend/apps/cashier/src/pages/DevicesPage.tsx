@@ -6,12 +6,13 @@ import {
   Alert,
   Badge,
   Button,
-  ConfirmDialog,
   DataTable,
   PageHeader,
+  alertError,
+  alertSuccess,
+  confirmAction,
   useInterval,
   useResource,
-  useToast,
 } from '@karaoke/ui';
 import type { Column } from '@karaoke/ui';
 import { api } from '../api';
@@ -23,16 +24,13 @@ interface LoadedData {
 }
 
 export function DevicesPage({ role }: { role: LocalRole }) {
-  const toast = useToast();
   const canManage = can(role, 'devices.manage');
   const { data, error, loading, reload } = useResource<LoadedData>(async () => {
     const [devices, rooms] = await Promise.all([api.listDevices(), api.listRooms()]);
     return { devices, rooms };
   }, []);
   const [pairingRoom, setPairingRoom] = useState<{ id: string; name: string } | null>(null);
-  const [revoking, setRevoking] = useState<{ row: DeviceRow; deviceType: DeviceType } | null>(null);
-  const [revokeError, setRevokeError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   useInterval(reload, 15000);
 
@@ -52,22 +50,26 @@ export function DevicesPage({ role }: { role: LocalRole }) {
     );
   }, [data]);
 
-  const handleRevoke = async () => {
-    if (!revoking) return;
-    setBusy(true);
-    setRevokeError(null);
+  const handleRevoke = async (row: DeviceRow, deviceType: DeviceType) => {
+    const label = DEVICE_TYPE_LABELS[deviceType];
+    const confirmed = await confirmAction({
+      title: 'Cabut perangkat?',
+      text: `${label} di ${row.room_name} akan dicabut. Perangkat tersebut harus melakukan pairing ulang untuk dapat mengakses ruangan.`,
+      confirmLabel: 'Cabut Perangkat',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    const key = `${row.room_id}:${deviceType}`;
+    setBusyKey(key);
     try {
-      await api.revokeDevice(revoking.row.room_id, revoking.deviceType);
-      toast.notify(
-        `${DEVICE_TYPE_LABELS[revoking.deviceType]} di ${revoking.row.room_name} dicabut.`,
-        'success',
-      );
-      setRevoking(null);
+      await api.revokeDevice(row.room_id, deviceType);
+      void alertSuccess(`${label} di ${row.room_name} dicabut.`);
       reload();
     } catch (caught) {
-      setRevokeError(errorMessage(caught));
+      void alertError(errorMessage(caught));
     } finally {
-      setBusy(false);
+      setBusyKey(null);
     }
   };
 
@@ -116,22 +118,16 @@ export function DevicesPage({ role }: { role: LocalRole }) {
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={!row.room_client_online && !row.room_client_last_seen_at}
-                onClick={() => {
-                  setRevokeError(null);
-                  setRevoking({ row, deviceType: 'room_client' });
-                }}
+                disabled={(!row.room_client_online && !row.room_client_last_seen_at) || busyKey === `${row.room_id}:room_client`}
+                onClick={() => void handleRevoke(row, 'room_client')}
               >
                 Cabut {DEVICE_TYPE_LABELS.room_client}
               </Button>
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={!row.tablet_online && !row.tablet_last_seen_at}
-                onClick={() => {
-                  setRevokeError(null);
-                  setRevoking({ row, deviceType: 'tablet' });
-                }}
+                disabled={(!row.tablet_online && !row.tablet_last_seen_at) || busyKey === `${row.room_id}:tablet`}
+                onClick={() => void handleRevoke(row, 'tablet')}
               >
                 Cabut {DEVICE_TYPE_LABELS.tablet}
               </Button>
@@ -193,28 +189,6 @@ export function DevicesPage({ role }: { role: LocalRole }) {
           }}
         />
       ) : null}
-
-      <ConfirmDialog
-        open={Boolean(revoking)}
-        title="Cabut perangkat?"
-        message={
-          <div>
-            <p>
-              {revoking ? DEVICE_TYPE_LABELS[revoking.deviceType] : ''} di{' '}
-              <strong>{revoking?.row.room_name}</strong> akan dicabut. Perangkat tersebut harus melakukan pairing ulang
-              untuk dapat mengakses ruangan.
-            </p>
-            {revokeError ? <Alert tone="danger">{revokeError}</Alert> : null}
-          </div>
-        }
-        confirmLabel="Cabut Perangkat"
-        loading={busy}
-        onConfirm={() => void handleRevoke()}
-        onCancel={() => {
-          setRevoking(null);
-          setRevokeError(null);
-        }}
-      />
     </div>
   );
 }

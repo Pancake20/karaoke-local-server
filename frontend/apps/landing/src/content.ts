@@ -7,6 +7,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: '#masalah', label: 'Masalah dan solusi' },
   { href: '#fitur', label: 'Fitur' },
   { href: '#alur', label: 'Alur kerja' },
+  { href: '/demo/', label: 'Demo' },
   { href: '#venue', label: 'Venue' },
   { href: '#paket', label: 'Paket' },
   { href: '#faq', label: 'FAQ' },
@@ -69,9 +70,10 @@ export const FEATURES: Feature[] = [
     index: '04',
     place: 'Webapp tablet',
     title: 'Tablet pelanggan tanpa instalasi aplikasi',
-    body: 'Pelanggan mencari lagu lewat kata kunci YouTube atau menempel URL, menambah dan menghapus antrean, lalu mengatur playback dan volume sesuai izin kasir.',
+    body: 'Pelanggan mencari lagu lewat judul, nama penyanyi, atau kata kunci di pencarian YouTube dari tablet, menambah dan menghapus antrean, lalu mengatur playback dan volume sesuai izin kasir.',
     points: [
       'Webapp browser di tablet Android.',
+      'Cari judul, penyanyi, atau kata kunci lewat YouTube.',
       'Antrean dan playback realtime.',
       'Sisa waktu sesi terlihat.',
     ],
@@ -138,7 +140,7 @@ export const WORKFLOW: WorkflowStep[] = [
   },
   {
     title: 'Pelanggan memilih lagu',
-    body: 'Tablet mencari kata kunci atau menempel URL YouTube. Antrean dan playback tersinkron ke Room Client lewat WebSocket.',
+    body: 'Tablet mencari judul, penyanyi, atau kata kunci YouTube dari ruangan. Antrean dan playback tersinkron ke Room Client lewat WebSocket.',
   },
   {
     title: 'Pantau dan sinkronkan',

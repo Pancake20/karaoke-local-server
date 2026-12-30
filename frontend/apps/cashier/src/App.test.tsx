@@ -56,7 +56,7 @@ describe('cashier navigation and routes', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Buka Sesi' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Mulai Sesi' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Mulai Sesi' })).toBeTruthy();
   });
 
   it('routes / to the summary dashboard without session controls', async () => {
@@ -70,5 +70,19 @@ describe('cashier navigation and routes', () => {
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mulai Sesi' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Kunci Tablet' })).toBeNull();
+  });
+
+  it('shows Menu F&B nav only for owner and denies /fnb for cashier', () => {
+    const ownerNav = buildNav(ownerUser);
+    const cashierNav = buildNav(cashierUser);
+    expect(ownerNav.some((item) => item.href === '/fnb')).toBe(true);
+    expect(cashierNav.some((item) => item.href === '/fnb')).toBe(false);
+
+    render(
+      <ToastProvider>
+        <RouteContent path="/fnb" user={cashierUser} onNavigate={vi.fn()} />
+      </ToastProvider>,
+    );
+    expect(screen.getByText('Akses ditolak')).toBeTruthy();
   });
 });

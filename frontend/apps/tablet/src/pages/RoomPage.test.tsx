@@ -12,7 +12,7 @@ import type {
   WaitressCall,
   YouTubeSearchResult,
 } from '@karaoke/shared';
-import { ToastProvider } from '@karaoke/ui';
+import { ToastProvider, swal } from '@karaoke/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
 import { RoomPage } from './RoomPage';
@@ -242,6 +242,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  swal.close();
   cleanup();
   vi.clearAllMocks();
   window.localStorage.clear();
@@ -466,6 +467,9 @@ describe('tablet RoomPage', () => {
       });
       expect(screen.getByText('Lepas tablet dari ruangan?')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Lepas Tablet' }));
+      await act(async () => {
+        await Promise.resolve();
+      });
       expect(onUnpair).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
@@ -1132,8 +1136,7 @@ describe('tablet RoomPage', () => {
 
     fireEvent.click(trigger);
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/Panggil waitress ke Room/)).toBeTruthy();
-    expect(within(dialog).getByText('Ruang 2')).toBeTruthy();
+    expect(within(dialog).getByText(/Panggil waitress ke Room Ruang 2\?/)).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Batal' }));
 
@@ -1180,7 +1183,7 @@ describe('tablet RoomPage', () => {
 
     expect(await screen.findByText('Gagal memanggil waitress.')).toBeTruthy();
     expect(screen.getByText(/Panggil waitress ke Room/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Panggil' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Panggil' })).toBeTruthy();
   });
 
   it('disables Panggil Waitress while the tablet is locked', async () => {
@@ -1341,6 +1344,9 @@ describe('tablet RoomPage', () => {
       });
       expect(screen.getByText('Lepas tablet dari ruangan?')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Lepas Tablet' }));
+      await act(async () => {
+        await Promise.resolve();
+      });
       expect(onUnpair).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();

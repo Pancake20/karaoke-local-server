@@ -43,10 +43,10 @@ export function OpenSessionPage({
       </Alert>
     );
   }
-  return <OpenSessionContent />;
+  return <OpenSessionContent role={role} />;
 }
 
-function OpenSessionContent() {
+function OpenSessionContent({ role }: { role: LocalRole }) {
   const toast = useToast();
   const { data, error, loading, reload, realtimeStatus } = useDashboardData();
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -165,14 +165,22 @@ function OpenSessionContent() {
         <ExtendSessionModal
           roomName={extendRoom.name}
           session={extendRoom.session}
+          role={role}
           onClose={() => setExtendRoom(null)}
           onExtended={(response) => {
-            toast.notify(
-              `Sesi ${extendRoom.name} diperpanjang. Pembayaran ${response.transaction.receipt_number} tersimpan.`,
-              'success',
-            );
+            if (response.mode === 'free') {
+              toast.notify(
+                `Tambahan durasi gratis +${response.added_minutes ?? 0} menit untuk ${extendRoom.name} tersimpan.`,
+                'success',
+              );
+            } else {
+              toast.notify(
+                `Sesi ${extendRoom.name} diperpanjang. Pembayaran ${response.transaction?.receipt_number ?? ''} tersimpan.`,
+                'success',
+              );
+              if (response.receipt) setReceipt(response.receipt);
+            }
             setExtendRoom(null);
-            setReceipt(response.receipt);
             reload();
           }}
         />
@@ -253,6 +261,9 @@ function RoomCard({
           Tablet {room.tablet_online ? 'online' : 'offline'}
         </Badge>
         {session ? <Badge tone="info">Antrean {room.queue_count}</Badge> : null}
+        {session && (session.unpaid_bill_amount ?? 0) > 0 ? (
+          <Badge tone="warning">Open Bill {formatIDR(session.unpaid_bill_amount ?? 0)}</Badge>
+        ) : null}
       </div>
 
       {session ? (
@@ -299,7 +310,7 @@ function RoomCard({
               Perpanjang
             </Button>
             <Button size="sm" variant="success" onClick={onEnd}>
-              {session.is_prepaid ? 'Akhiri Sesi' : 'Akhiri & Bayar'}
+              {session.is_prepaid && (session.unpaid_bill_amount ?? 0) === 0 ? 'Akhiri Sesi' : 'Akhiri & Bayar'}
             </Button>
           </>
         ) : (

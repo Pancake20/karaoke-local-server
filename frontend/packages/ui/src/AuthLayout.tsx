@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import voidWordmarkLight from './assets/void-wordmark-light.png';
 import { KaraokeVignette } from './KaraokeIcons';
+import { ThemeToggle } from './ThemeToggle';
 
 export interface AuthFact {
   label: string;
@@ -61,6 +62,9 @@ export function AuthLayout({ wordmark, logo, summary, facts, children }: AuthLay
         </div>
       </div>
       <div className="kk-auth-main">
+        <div className="kk-auth-topbar">
+          <ThemeToggle />
+        </div>
         <div className="kk-auth-form">{children}</div>
       </div>
     </main>

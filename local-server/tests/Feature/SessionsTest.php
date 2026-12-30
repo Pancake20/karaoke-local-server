@@ -229,18 +229,21 @@ class SessionsTest extends TestCase
         $extend->assertJsonPath('receipt.duration_label', '1 jam');
         $extend->assertJsonMissingPath('data');
 
-        $validation = $this->withHeaders($headers)->postJson("/api/local/sessions/{$session1}/extend", [
-            'duration_minutes' => 30,
-            'payment_method' => 'transfer',
-        ]);
-        $this->assertErrorEnvelope($validation, 422, 'validation_error');
-        $validation->assertJsonStructure(['errors' => ['duration_minutes']]);
+        $cashier = $this->makeCashier();
+        $cashierHeaders = $this->apiHeaders($cashier);
 
-        $notMultiple = $this->withHeaders($headers)->postJson("/api/local/sessions/{$session1}/extend", [
-            'duration_minutes' => 90,
+        $cashierInvalidStep = $this->withHeaders($cashierHeaders)->postJson("/api/local/sessions/{$session1}/extend", [
+            'duration_minutes' => 15,
             'payment_method' => 'transfer',
         ]);
-        $this->assertErrorEnvelope($notMultiple, 422, 'validation_error');
+        $this->assertErrorEnvelope($cashierInvalidStep, 422, 'validation_error');
+        $cashierInvalidStep->assertJsonStructure(['errors' => ['duration_minutes']]);
+
+        $cashierNotMultiple30 = $this->withHeaders($cashierHeaders)->postJson("/api/local/sessions/{$session1}/extend", [
+            'duration_minutes' => 45,
+            'payment_method' => 'transfer',
+        ]);
+        $this->assertErrorEnvelope($cashierNotMultiple30, 422, 'validation_error');
 
         $maxExtend = $this->withHeaders($headers)->postJson("/api/local/sessions/{$session1}/extend", [
             'duration_minutes' => 400,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { FAQ_ITEMS, FEATURES, NAV_LINKS, VENUES, WORKFLOW } from './content';
 import type { Feature } from './content';
 import {
@@ -41,6 +41,7 @@ export function App() {
         <ProblemSolution />
         <Features />
         <Workflow />
+        <DemoProduk />
         <Venues />
         <Plans />
         <Faq />
@@ -289,6 +290,448 @@ function Workflow() {
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+
+const DEMO_TABS = [
+  {
+    id: 'kasir',
+    label: 'Portal kasir',
+    summary:
+      'Dashboard kasir menampilkan ruangan yang terisi, sesi berjalan, dan pemasukan hari ini. Buka sesi, transaksi, dan laporan ada di satu portal browser.',
+  },
+  {
+    id: 'tablet',
+    label: 'Tablet ruangan',
+    summary:
+      'Tamu mencari lagu lewat judul, penyanyi, atau kata kunci YouTube dari tablet ruangan, lalu menambahkannya ke antrean dan memanggil waitress.',
+  },
+  {
+    id: 'tv',
+    label: 'Layar TV',
+    summary:
+      'Room Client menampilkan sisa waktu sesi, lagu yang sedang diputar, antrean berikutnya, dan status koneksi di layar ruangan.',
+  },
+  {
+    id: 'waitress',
+    label: 'Panggilan waitress',
+    summary:
+      'Satu tombol di tablet mengirim panggilan waitress ke perangkat kasir. Lonceng berbunyi berulang sampai panggilan ditandai selesai.',
+  },
+] as const;
+
+type DemoGlyphName = 'grid' | 'play' | 'receipt' | 'bell' | 'search' | 'note';
+
+function DemoGlyph({ name }: { name: DemoGlyphName }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {name === 'grid' && (
+        <>
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </>
+      )}
+      {name === 'play' && <path d="m9 18 12-6L9 6v12Z" />}
+      {name === 'receipt' && (
+        <>
+          <path d="M6 3h12v18l-3-1.3-3 1.3-3-1.3-3 1.3V3z" />
+          <path d="M9 8h6M9 12h6M9 16h3" />
+        </>
+      )}
+      {name === 'bell' && (
+        <>
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+        </>
+      )}
+      {name === 'search' && (
+        <>
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </>
+      )}
+      {name === 'note' && (
+        <>
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function KasirMockup() {
+  return (
+    <div className="demo-browser">
+      <div className="demo-browser__bar">
+        <span className="demo-dot" />
+        <span className="demo-dot" />
+        <span className="demo-dot" />
+        <span className="demo-url">kasir.void.local</span>
+      </div>
+      <div className="demo-kasir">
+        <div className="demo-kasir__rail">
+          <span className="demo-brandmark">Void</span>
+          <span className="demo-nav is-on">
+            <DemoGlyph name="grid" />
+            Dashboard
+          </span>
+          <span className="demo-nav">
+            <DemoGlyph name="play" />
+            Buka Sesi
+          </span>
+          <span className="demo-nav">
+            <DemoGlyph name="receipt" />
+            Laporan
+          </span>
+        </div>
+        <div className="demo-kasir__main">
+          <div className="demo-head">
+            <div>
+              <p className="demo-head__title">Dashboard</p>
+              <p className="demo-head__sub">Void Karaoke Harmoni</p>
+            </div>
+            <span className="demo-chip demo-chip--online">
+              <i />
+              Online
+            </span>
+          </div>
+          <div className="demo-kpis">
+            <div className="demo-kpi demo-kpi--accent">
+              <span>Pendapatan hari ini</span>
+              <strong>Rp 1.240.000</strong>
+              <em>14 transaksi</em>
+            </div>
+            <div className="demo-kpi">
+              <span>Sesi aktif</span>
+              <strong>3</strong>
+              <em>berjalan saat ini</em>
+            </div>
+            <div className="demo-kpi">
+              <span>Ruangan tersedia</span>
+              <strong>4</strong>
+              <em>dari 8 ruangan</em>
+            </div>
+          </div>
+          <div className="demo-status">
+            <div className="demo-status__head">
+              <span>Status ruangan</span>
+              <span>Tersedia 4 · Terisi 3 · Perawatan 1</span>
+            </div>
+            <div className="demo-status__bars">
+              <span className="demo-bar demo-bar--avail" />
+              <span className="demo-bar demo-bar--busy" />
+              <span className="demo-bar demo-bar--maint" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TabletMockup() {
+  return (
+    <div className="demo-tablet">
+      <div className="demo-tablet__rail">
+        <span className="demo-brandmark">Void</span>
+        <span className="demo-railbtn is-on">
+          <DemoGlyph name="grid" />
+        </span>
+        <span className="demo-railbtn">
+          <DemoGlyph name="note" />
+        </span>
+        <span className="demo-railbtn">
+          <DemoGlyph name="search" />
+        </span>
+      </div>
+      <div className="demo-tablet__main">
+        <div className="demo-head">
+          <div>
+            <p className="demo-head__title">Room 03 · VIP</p>
+            <p className="demo-head__sub">Void Karaoke Harmoni</p>
+          </div>
+          <div className="demo-tablet__meta">
+            <span className="demo-pill">
+              <DemoGlyph name="bell" />
+              Panggil Waitress
+            </span>
+            <span className="demo-timer-inline">01:12:40</span>
+          </div>
+        </div>
+        <div className="demo-search">
+          <span className="demo-search__field">
+            <DemoGlyph name="search" />
+            <span>Cari lagu, penyanyi, atau kata kunci</span>
+          </span>
+          <span className="demo-search__go">Cari</span>
+        </div>
+        <div className="demo-tablet__grid">
+          <div className="demo-box">
+            <p className="demo-box__head">
+              <span>Hasil untuk &quot;melukis&quot;</span>
+              <span>YouTube</span>
+            </p>
+            {[
+              ['Melukis Senja - Budi Doremi', '4:12'],
+              ['Melukis Senja (Akustik) - Budi Doremi', '3:55'],
+              ['Melukis Senja (Live) - Budi Doremi', '4:38'],
+            ].map(([title, duration], index) => (
+              <div className="demo-result" key={title}>
+                <span className="demo-result__thumb">
+                  <DemoGlyph name="play" />
+                </span>
+                <span className="demo-result__meta">
+                  <strong>{title}</strong>
+                  <em>YouTube · {duration}</em>
+                </span>
+                <span className={index === 0 ? 'demo-result__add is-on' : 'demo-result__add'}>
+                  + Antre
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="demo-box">
+            <p className="demo-box__head">
+              <span>Antrean</span>
+              <span>3 lagu</span>
+            </p>
+            {['Runtuh - Feby Putri', 'Hati-Hati di Jalan - Tulus', 'Sial - Mahalini'].map(
+              (song, index) => (
+                <p className="demo-queue" key={song}>
+                  <b>{index + 1}</b>
+                  <span>{song}</span>
+                </p>
+              ),
+            )}
+          </div>
+        </div>
+        <div className="demo-player">
+          <span className="demo-player__cover">
+            <DemoGlyph name="note" />
+          </span>
+          <span className="demo-player__meta">
+            <strong>Melukis Senja - Budi Doremi</strong>
+            <em>Diputar · Volume 100%</em>
+          </span>
+          <span className="demo-player__btns">
+            <span>Jeda</span>
+            <span>Lewati</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TvMockup() {
+  return (
+    <div className="demo-tv">
+      <div className="demo-tv__top">
+        <div className="demo-tv__id">
+          <span className="demo-brandmark">Void</span>
+          <span className="demo-tv__sep" />
+          <span className="demo-tv__site">
+            <strong>Void Karaoke Harmoni</strong>
+            <em>Room 03 · VIP</em>
+          </span>
+        </div>
+        <div className="demo-tv__right">
+          <span className="demo-chip demo-chip--online">
+            <i />
+            Online
+          </span>
+          <span>20:14</span>
+        </div>
+      </div>
+      <div className="demo-tv__grid">
+        <div>
+          <p className="demo-tv__label">Sisa waktu</p>
+          <p className="demo-tv__timer">01:12:40</p>
+          <div className="demo-tv__bar">
+            <span />
+          </div>
+          <p className="demo-tv__label demo-tv__label--now">Sedang diputar</p>
+          <p className="demo-tv__song">Melukis Senja</p>
+          <p className="demo-tv__meta">
+            <b>Budi Doremi</b> · Volume 100%
+          </p>
+        </div>
+        <div className="demo-tv__queue">
+          <p className="demo-tv__qhead">
+            Antrean <span>3 lagu</span>
+          </p>
+          {['Runtuh - Feby Putri', 'Hati-Hati di Jalan - Tulus', 'Sial - Mahalini'].map(
+            (song, index) => (
+              <p className="demo-tv__qrow" key={song}>
+                <b>{String(index + 1).padStart(2, '0')}</b>
+                <span>{song}</span>
+              </p>
+            ),
+          )}
+        </div>
+      </div>
+      <div className="demo-tv__foot">
+        <span>Room 03 · VIP</span>
+        <span>Pilih lagu dari tablet ruangan</span>
+      </div>
+    </div>
+  );
+}
+
+function WaitressMockup() {
+  return (
+    <div className="demo-waitress">
+      <div className="demo-waitress__left">
+        <div className="demo-dialog">
+          <div className="demo-dialog__head">
+            <p className="demo-head__title">Panggil Waitress?</p>
+            <span className="demo-close">×</span>
+          </div>
+          <p className="demo-dialog__body">
+            Panggil waitress ke <strong>Room 03</strong>?
+          </p>
+          <div className="demo-dialog__foot">
+            <span className="demo-btn">Batal</span>
+            <span className="demo-btn demo-btn--dark">Panggil</span>
+          </div>
+        </div>
+        <p className="demo-toast">
+          <DemoGlyph name="bell" />
+          Waitress dipanggil.
+        </p>
+      </div>
+      <div className="demo-callpanel">
+        <div className="demo-callpanel__head">
+          <p className="demo-head__title">Panggilan Waitress</p>
+          <span className="demo-count">1 menunggu</span>
+        </div>
+        <div className="demo-call">
+          <span className="demo-call__bell">
+            <DemoGlyph name="bell" />
+          </span>
+          <span className="demo-call__who">
+            <strong>Room 03 · VIP</strong>
+            <em>Dipanggil 20:16 · lonceng tiap 30 detik</em>
+          </span>
+          <span className="demo-btn demo-btn--accent">Selesai</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DemoProduk() {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const activate = (index: number, moveFocus: boolean) => {
+    const next = (index + DEMO_TABS.length) % DEMO_TABS.length;
+    setActiveIndex(next);
+    if (moveFocus) tabRefs.current[next]?.focus();
+  };
+
+  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      activate(index + 1, true);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      activate(index - 1, true);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      activate(0, true);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      activate(DEMO_TABS.length - 1, true);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      activate(index, false);
+    }
+  };
+
+  return (
+    <section className="section demo" id="demo" aria-labelledby="demo-title">
+      <div className="section__head">
+        <p className="section__kicker">Demo produk</p>
+        <h2 id="demo-title">Lihat alurnya sebelum menata venue.</h2>
+        <p className="section__lede">
+          Empat tampilan utama Void dalam ilustrasi HTML: portal kasir, tablet ruangan, layar TV,
+          dan panggilan waitress. Halaman demo lengkap memuat seluruh 15 bagian produk.
+        </p>
+      </div>
+
+      <div className="demo-tabs" role="tablist" aria-label="Tampilan demo produk">
+        {DEMO_TABS.map((tab, index) => {
+          const selected = index === activeIndex;
+          return (
+            <button
+              key={tab.id}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
+              type="button"
+              role="tab"
+              id={`demo-tab-${tab.id}`}
+              className="demo-tab"
+              aria-selected={selected}
+              aria-controls={`demo-panel-${tab.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setActiveIndex(index)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {DEMO_TABS.map((tab, index) => (
+        <div
+          key={tab.id}
+          id={`demo-panel-${tab.id}`}
+          role="tabpanel"
+          aria-labelledby={`demo-tab-${tab.id}`}
+          className="demo-panel"
+          hidden={index !== activeIndex}
+          tabIndex={0}
+        >
+          <p className="demo-panel__summary">{tab.summary}</p>
+          <figure className="demo-figure">
+            <div className="demo-stage" aria-hidden="true">
+              {tab.id === 'kasir' && <KasirMockup />}
+              {tab.id === 'tablet' && <TabletMockup />}
+              {tab.id === 'tv' && <TvMockup />}
+              {tab.id === 'waitress' && <WaitressMockup />}
+            </div>
+            <figcaption className="demo-caption">
+              Ilustrasi tampilan - nominal hanya contoh.
+            </figcaption>
+          </figure>
+        </div>
+      ))}
+
+      <div className="demo-cta">
+        <a className="button button--primary" href="/demo/">
+          Buka demo lengkap
+        </a>
+      </div>
     </section>
   );
 }

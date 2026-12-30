@@ -21,18 +21,29 @@ import type {
 } from '@karaoke/shared';
 import {
   Alert,
+  BillIcon,
   Button,
-  ConfirmDialog,
+  ClockPlusIcon,
+  FnbIcon,
   LoadingState,
+  MusicCatalogIcon,
   QueueIcon,
   SearchIcon,
   SidebarToggleIcon,
+  ThemeToggle,
   WaitressIcon,
+  alertInfo,
+  alertSuccess,
+  confirmAction,
+  swal,
   useInterval,
   useToast,
 } from '@karaoke/ui';
 import { api, env } from '../api';
+import { BillAndOrdersPanel } from '../components/BillAndOrdersPanel';
 import { CatalogTab } from '../components/CatalogTab';
+import { ExtendReminderBanner, ExtendTimeModal } from '../components/ExtendTimeModal';
+import { FnbOrderPanel } from '../components/FnbOrderPanel';
 import { NowPlayingBar } from '../components/NowPlayingBar';
 import { QueuePanel } from '../components/QueuePanel';
 import { SessionWarningBanner, TimerNotch } from '../components/TimerNotch';
@@ -89,16 +100,14 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
   const [view, dispatch] = useReducer(roomViewReducer, initialRoomViewState);
   const roomState = view.roomState;
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
+  const [activePanel, setActivePanel] = useState<'catalog' | 'fnb' | 'bill'>('catalog');
+  const [extendModalOpen, setExtendModalOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>('stopped');
   const [realtimeKey, setRealtimeKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
-  const [unpairOpen, setUnpairOpen] = useState(false);
-  const [waitressOpen, setWaitressOpen] = useState(false);
-  const [waitressBusy, setWaitressBusy] = useState(false);
-  const [waitressError, setWaitressError] = useState<string | null>(null);
   const searchInputId = useId();
   const searchErrorId = `${searchInputId}-error`;
   const sidebarId = useId();
@@ -166,18 +175,35 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
               message: warning.message,
             });
           }
+          return;
+        }
+        if (event.event === 'fnb.order.changed' || event.event === 'extension.request.changed') {
+          void refresh();
         }
       },
     });
     client.start();
     return () => client.stop();
-  }, [deviceSession.roomId, applyState, realtimeKey]);
+  }, [deviceSession.roomId, applyState, refresh, realtimeKey]);
 
   useInterval(() => void refresh(), realtimeStatus === 'connected' ? 30000 : 5000);
 
   const session =
     roomState?.session && roomState.session.status === 'active' ? roomState.session : null;
   const playback = roomState?.playback ?? null;
+  const pendingExtReq = roomState?.pending_extension_request ?? null;
+  const latestExtReq = roomState?.latest_extension_request ?? null;
+  const sessionBill = roomState?.session_bill ?? null;
+  const activeOrdersBadge =
+    (roomState?.active_fnb_orders_count ?? sessionBill?.active_orders_count ?? 0) +
+    (pendingExtReq ? 1 : 0);
+
+  useEffect(() => {
+    if (!session && activePanel !== 'catalog') {
+      setActivePanel('catalog');
+      setExtendModalOpen(false);
+    }
+  }, [session, activePanel]);
 
   const locked = isTabletLocked(roomState);
   const canControl = canControlPlayback(roomState);
@@ -295,29 +321,54 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
     [runControl, toast],
   );
 
+  const openUnpairDialog = useCallback(async () => {
+    const confirmed = await confirmAction({
+      title: 'Lepas tablet dari ruangan?',
+      text: `Tablet ini akan dilepas dari ${roomName}. Untuk memasang kembali atau pindah ruangan, minta kasir membuat kode pairing baru.`,
+      confirmLabel: 'Lepas Tablet',
+      cancelLabel: 'Batal',
+      danger: true,
+    });
+    if (confirmed) {
+      onUnpair();
+    }
+  }, [roomName, onUnpair]);
+
   const openWaitressDialog = useCallback(() => {
     if (!session || locked) return;
-    setWaitressError(null);
-    setWaitressOpen(true);
-  }, [session, locked]);
-
-  const handleCallWaitress = useCallback(async () => {
-    if (waitressBusy) return;
-    setWaitressBusy(true);
-    setWaitressError(null);
-    try {
-      const call = await api.callWaitress();
-      setWaitressOpen(false);
-      toast.notify(
-        call.already_pending ? 'Waitress sudah dipanggil.' : 'Waitress dipanggil.',
-        call.already_pending ? 'info' : 'success',
-      );
-    } catch (caught) {
-      if (!handleAuthFailure(caught)) setWaitressError(errorMessage(caught));
-    } finally {
-      setWaitressBusy(false);
-    }
-  }, [waitressBusy, toast, handleAuthFailure]);
+    void (async () => {
+      const result = await swal.fire({
+        icon: 'question',
+        title: 'Panggil Waitress?',
+        text: `Panggil waitress ke Room ${roomName}?`,
+        showCancelButton: true,
+        confirmButtonText: 'Panggil',
+        cancelButtonText: 'Batal',
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !swal.isLoading(),
+        preConfirm: async () => {
+          try {
+            return await api.callWaitress();
+          } catch (caught) {
+            if (handleAuthFailure(caught)) {
+              swal.close();
+              return false;
+            }
+            swal.showValidationMessage(errorMessage(caught));
+            return false;
+          }
+        },
+      });
+      if (result.isConfirmed && result.value) {
+        const call = result.value as { already_pending?: boolean };
+        if (call.already_pending) {
+          void alertInfo('Waitress sudah dipanggil.');
+        } else {
+          void alertSuccess('Waitress dipanggil.');
+        }
+      }
+    })();
+  }, [session, locked, roomName, handleAuthFailure]);
 
   const handleReconnect = useCallback(() => {
     setRealtimeStatus('connecting');
@@ -340,7 +391,7 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
     longPressTimer.current = setTimeout(() => {
       longPressTimer.current = null;
       longPressTriggered.current = true;
-      setUnpairOpen(true);
+      void openUnpairDialog();
     }, LONG_PRESS_MS);
   };
 
@@ -357,7 +408,7 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       cancelLongPress();
-      setUnpairOpen(true);
+      void openUnpairDialog();
     }
   };
 
@@ -412,17 +463,85 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
         </div>
 
         {session ? (
-          <Button
-            variant="secondary"
-            className="kk-waitress-btn kk-tablet-waitress kk-touch-btn"
-            onClick={openWaitressDialog}
-            disabled={locked}
-            aria-label="Panggil Waitress"
-            title={locked ? 'Tablet dikunci oleh kasir.' : 'Panggil waitress ke ruangan ini.'}
-          >
-            <WaitressIcon />
-            {collapsed ? null : <span>Panggil Waitress</span>}
-          </Button>
+          <>
+            <div className="kk-tablet-nav" role="group" aria-label="Menu ruangan">
+              <button
+                type="button"
+                className={`kk-tablet-nav-btn kk-touch-btn${activePanel === 'catalog' ? ' kk-tablet-nav-btn-active' : ''}`}
+                aria-label="Lagu"
+                title={collapsed ? 'Lagu' : undefined}
+                aria-pressed={activePanel === 'catalog'}
+                onClick={() => setActivePanel('catalog')}
+              >
+                <MusicCatalogIcon />
+                {collapsed ? null : <span>Lagu</span>}
+              </button>
+
+              <button
+                type="button"
+                className={`kk-tablet-nav-btn kk-touch-btn${activePanel === 'fnb' ? ' kk-tablet-nav-btn-active' : ''}`}
+                aria-label="Menu F&B"
+                title={locked ? 'Tablet dikunci oleh kasir.' : 'Pesan makanan dan minuman'}
+                aria-pressed={activePanel === 'fnb'}
+                disabled={locked}
+                onClick={() => setActivePanel('fnb')}
+              >
+                <FnbIcon />
+                {collapsed ? null : <span>Menu F&amp;B</span>}
+              </button>
+
+              <button
+                type="button"
+                className={`kk-tablet-nav-btn kk-touch-btn${activePanel === 'bill' ? ' kk-tablet-nav-btn-active' : ''}`}
+                aria-label={
+                  activeOrdersBadge > 0
+                    ? `Tagihan dan Pesanan (${activeOrdersBadge} aktif)`
+                    : 'Tagihan dan Pesanan'
+                }
+                title={collapsed ? 'Tagihan & Pesanan' : undefined}
+                aria-pressed={activePanel === 'bill'}
+                onClick={() => setActivePanel('bill')}
+              >
+                <BillIcon />
+                {collapsed ? null : <span>Tagihan &amp; Pesanan</span>}
+                {activeOrdersBadge > 0 ? (
+                  <span className="kk-tablet-nav-badge" data-testid="tablet-orders-badge">
+                    {activeOrdersBadge}
+                  </span>
+                ) : null}
+              </button>
+
+              <button
+                type="button"
+                className="kk-tablet-nav-btn kk-touch-btn"
+                aria-label="Tambah Waktu"
+                title={
+                  locked
+                    ? 'Tablet dikunci oleh kasir.'
+                    : pendingExtReq
+                      ? 'Menunggu konfirmasi tambah waktu dari kasir.'
+                      : 'Ajukan tambahan waktu sesi'
+                }
+                disabled={locked}
+                onClick={() => setExtendModalOpen(true)}
+              >
+                <ClockPlusIcon />
+                {collapsed ? null : <span>{pendingExtReq ? 'Menunggu Waktu' : 'Tambah Waktu'}</span>}
+              </button>
+            </div>
+
+            <Button
+              variant="secondary"
+              className="kk-waitress-btn kk-tablet-waitress kk-touch-btn"
+              onClick={openWaitressDialog}
+              disabled={locked}
+              aria-label="Panggil Waitress"
+              title={locked ? 'Tablet dikunci oleh kasir.' : 'Panggil waitress ke ruangan ini.'}
+            >
+              <WaitressIcon />
+              {collapsed ? null : <span>Panggil Waitress</span>}
+            </Button>
+          </>
         ) : null}
       </aside>
 
@@ -437,6 +556,7 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
           />
 
           <div className="kk-tablet-topbar-actions">
+            <ThemeToggle />
             <div
               className="kk-connection"
               role="status"
@@ -462,60 +582,62 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
           </div>
         </header>
 
-        <div className="kk-tablet-search-strip">
-          <form
-            className="kk-search-form"
-            role="search"
-            aria-label="Pencarian lagu"
-            onSubmit={handleSearchSubmit}
-            noValidate
-          >
-            <label className="kk-sr-only" htmlFor={searchInputId}>
-              Cari lagu
-            </label>
-            <div className="kk-search-row">
-              <input
-                ref={searchInputRef}
-                id={searchInputId}
-                type="search"
-                name="q"
-                className="kk-input kk-search-input"
-                value={search.input}
-                onChange={(event) => search.setInput(event.target.value)}
-                onKeyDown={handleSearchKeyDown}
-                placeholder="Cari lagu, penyanyi, atau kata kunci"
-                maxLength={100}
-                enterKeyHint="search"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                disabled={!canControl}
-                aria-invalid={search.queryError ? 'true' : undefined}
-                aria-describedby={search.queryError ? searchErrorId : undefined}
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                className="kk-search-submit kk-touch-btn"
-                disabled={!canControl || search.youtube.cooldownSeconds > 0}
-              >
-                <SearchIcon />
-                <span>Cari</span>
-              </Button>
-            </div>
-            {search.youtube.cooldownSeconds > 0 ? (
-              <p className="kk-search-error" role="status">
-                Coba lagi dalam {search.youtube.cooldownSeconds} detik.
-              </p>
-            ) : null}
-            {search.queryError ? (
-              <p id={searchErrorId} className="kk-search-error" role="alert">
-                {search.queryError}
-              </p>
-            ) : null}
-          </form>
-        </div>
+        {activePanel === 'catalog' ? (
+          <div className="kk-tablet-search-strip">
+            <form
+              className="kk-search-form"
+              role="search"
+              aria-label="Pencarian lagu"
+              onSubmit={handleSearchSubmit}
+              noValidate
+            >
+              <label className="kk-sr-only" htmlFor={searchInputId}>
+                Cari lagu
+              </label>
+              <div className="kk-search-row">
+                <input
+                  ref={searchInputRef}
+                  id={searchInputId}
+                  type="search"
+                  name="q"
+                  className="kk-input kk-search-input"
+                  value={search.input}
+                  onChange={(event) => search.setInput(event.target.value)}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder="Cari lagu, penyanyi, atau kata kunci"
+                  maxLength={100}
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  disabled={!canControl}
+                  aria-invalid={search.queryError ? 'true' : undefined}
+                  aria-describedby={search.queryError ? searchErrorId : undefined}
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="kk-search-submit kk-touch-btn"
+                  disabled={!canControl || search.youtube.cooldownSeconds > 0}
+                >
+                  <SearchIcon />
+                  <span>Cari</span>
+                </Button>
+              </div>
+              {search.youtube.cooldownSeconds > 0 ? (
+                <p className="kk-search-error" role="status">
+                  Coba lagi dalam {search.youtube.cooldownSeconds} detik.
+                </p>
+              ) : null}
+              {search.queryError ? (
+                <p id={searchErrorId} className="kk-search-error" role="alert">
+                  {search.queryError}
+                </p>
+              ) : null}
+            </form>
+          </div>
+        ) : null}
 
         <div className="kk-tablet-stage">
           <SessionWarningBanner
@@ -523,6 +645,15 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
             remainingSeconds={roomState?.remaining_seconds ?? 0}
             serverTime={roomState?.server_time ?? null}
             warningMessage={view.warningMessage}
+          />
+
+          <ExtendReminderBanner
+            session={session}
+            remainingSeconds={roomState?.remaining_seconds ?? 0}
+            serverTime={roomState?.server_time ?? null}
+            locked={locked}
+            hasPendingRequest={Boolean(pendingExtReq)}
+            onOpenExtend={() => setExtendModalOpen(true)}
           />
 
           {locked ? (
@@ -557,36 +688,57 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
                   </Alert>
                 ) : null}
 
-                <div className="kk-tab-panel">
-                  <CatalogTab
-                    query={search.debouncedQuery}
-                    items={search.catalog.items}
-                    meta={search.catalog.meta}
-                    loading={search.catalog.loading}
-                    loadingMore={search.catalog.loadingMore}
-                    error={search.catalog.error}
-                    sort={search.sort}
-                    onSortChange={search.setSort}
-                    onLoadMore={search.loadMore}
-                    onRetry={search.retryCatalog}
-                    playback={playback}
-                    canControl={canControl}
-                    actionBusy={actionBusy}
-                    onAction={handleCatalogAction}
-                  />
-                  <YouTubeResultsSection
-                    visible={search.youtube.visible}
-                    searching={search.youtube.searching}
-                    error={search.youtube.error}
-                    results={search.youtube.results}
-                    excludedVideoIds={search.catalogVideoIds}
-                    canControl={canControl}
-                    actionBusy={actionBusy}
-                    cooldownSeconds={search.youtube.cooldownSeconds}
-                    onAddResult={handleAddResult}
-                    onRetry={search.retryYouTube}
-                  />
-                </div>
+                {activePanel === 'fnb' && session ? (
+                  <div className="kk-tab-panel">
+                    <FnbOrderPanel
+                      canOrder={canControl}
+                      onAuthFailure={handleAuthFailure}
+                      onOrderCreated={() => void refresh()}
+                    />
+                  </div>
+                ) : activePanel === 'bill' && session ? (
+                  <div className="kk-tab-panel">
+                    <BillAndOrdersPanel
+                      bill={sessionBill}
+                      latestExtensionRequest={latestExtReq}
+                      canControl={canControl}
+                      onOpenFnb={() => setActivePanel('fnb')}
+                      onOpenExtend={() => setExtendModalOpen(true)}
+                      onRefresh={() => void refresh()}
+                    />
+                  </div>
+                ) : (
+                  <div className="kk-tab-panel">
+                    <CatalogTab
+                      query={search.debouncedQuery}
+                      items={search.catalog.items}
+                      meta={search.catalog.meta}
+                      loading={search.catalog.loading}
+                      loadingMore={search.catalog.loadingMore}
+                      error={search.catalog.error}
+                      sort={search.sort}
+                      onSortChange={search.setSort}
+                      onLoadMore={search.loadMore}
+                      onRetry={search.retryCatalog}
+                      playback={playback}
+                      canControl={canControl}
+                      actionBusy={actionBusy}
+                      onAction={handleCatalogAction}
+                    />
+                    <YouTubeResultsSection
+                      visible={search.youtube.visible}
+                      searching={search.youtube.searching}
+                      error={search.youtube.error}
+                      results={search.youtube.results}
+                      excludedVideoIds={search.catalogVideoIds}
+                      canControl={canControl}
+                      actionBusy={actionBusy}
+                      cooldownSeconds={search.youtube.cooldownSeconds}
+                      onAddResult={handleAddResult}
+                      onRetry={search.retryYouTube}
+                    />
+                  </div>
+                )}
               </>
             ) : null}
           </div>
@@ -627,47 +779,17 @@ export function RoomPage({ deviceSession, onUnpair, onReauthRequired }: RoomPage
         onSkip={handleSkip}
       />
 
-      <ConfirmDialog
-        open={unpairOpen}
-        title="Lepas tablet dari ruangan?"
-        message={
-          <p>
-            Tablet ini akan dilepas dari <strong>{roomName}</strong>. Untuk memasang kembali atau
-            pindah ruangan, minta kasir membuat kode pairing baru.
-          </p>
-        }
-        confirmLabel="Lepas Tablet"
-        onConfirm={() => {
-          setUnpairOpen(false);
-          onUnpair();
-        }}
-        onCancel={() => setUnpairOpen(false)}
-      />
-
-      <ConfirmDialog
-        open={waitressOpen}
-        title="Panggil Waitress?"
-        message={
-          <div className="kk-stack">
-            <p>
-              Panggil waitress ke Room <strong>{roomName}</strong>?
-            </p>
-            {waitressError ? (
-              <Alert tone="danger" title="Gagal memanggil waitress">
-                {waitressError}
-              </Alert>
-            ) : null}
-          </div>
-        }
-        confirmLabel="Panggil"
-        cancelLabel="Batal"
-        tone="primary"
-        loading={waitressBusy}
-        onConfirm={() => void handleCallWaitress()}
-        onCancel={() => {
-          if (!waitressBusy) setWaitressOpen(false);
-        }}
-      />
+      {session ? (
+        <ExtendTimeModal
+          open={extendModalOpen}
+          roomName={roomName}
+          session={session}
+          pendingRequest={pendingExtReq}
+          onClose={() => setExtendModalOpen(false)}
+          onSubmitted={() => void refresh()}
+          onAuthFailure={handleAuthFailure}
+        />
+      ) : null}
     </div>
   );
 }

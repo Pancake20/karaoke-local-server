@@ -24,11 +24,11 @@ describe('shared foundation constants', () => {
     expect(APP_PORTS).toEqual({ superadmin: 5176, cashier: 5175, tablet: 5174 });
   });
 
-  it('exposes prepaid hourly session presets and 60-minute step', () => {
+  it('exposes prepaid hourly start presets and 30-minute extend presets', () => {
     expect(SESSION_DURATION_PRESETS).toEqual([60, 120, 180, 240]);
-    expect(SESSION_EXTEND_PRESETS).toEqual([60, 120]);
+    expect(SESSION_EXTEND_PRESETS).toEqual([30, 60, 90, 120]);
     expect(SESSION_MIN_DURATION_MINUTES).toBe(60);
-    expect(SESSION_EXTEND_MIN_MINUTES).toBe(60);
+    expect(SESSION_EXTEND_MIN_MINUTES).toBe(30);
     expect(SESSION_BILLING_STEP_MINUTES).toBe(60);
   });
 });

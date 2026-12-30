@@ -60,6 +60,20 @@ class SessionController extends Controller
         return response()->json(Presented::session($session));
     }
 
+    public function bill(KaraokeSession $session)
+    {
+        $session->load([
+            'paidExtensions',
+            'fnbOrders.room',
+            'fnbOrders.items',
+            'fnbOrders.processedBy',
+            'fnbOrders.deliveredBy',
+            'fnbOrders.rejectedBy',
+        ]);
+
+        return response()->json(Presented::sessionBill($session));
+    }
+
     public function start(Request $request)
     {
         $data = $request->validate([
@@ -96,32 +110,50 @@ class SessionController extends Controller
 
     public function extend(Request $request, KaraokeSession $session)
     {
-        $data = $request->validate([
-            'duration_minutes' => [
-                'required', 'integer',
-                'min:'.SessionService::MIN_EXTEND_MINUTES,
-                'max:'.SessionService::MAX_EXTEND_MINUTES,
-                'multiple_of:60',
-            ],
-            'payment_method' => ['required', Rule::in(Transaction::METHODS)],
-            'cash_received' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+        $user = $request->user();
+        $mode = (string) ($request->input('mode') ?? SessionService::EXTEND_MODE_PAID);
+
+        if (! in_array($mode, [SessionService::EXTEND_MODE_PAID, SessionService::EXTEND_MODE_FREE], true)) {
+            throw \App\Exceptions\ApiException::validation([
+                'mode' => ['Mode perpanjangan harus paid atau free.'],
+            ]);
+        }
+
+        if ($mode === SessionService::EXTEND_MODE_FREE && ! $user->isOwner()) {
+            throw \App\Exceptions\ApiException::forbidden('Hanya owner yang dapat menambahkan durasi gratis.');
+        }
+
+        $durationRules = $user->isOwner()
+            ? ['required', 'integer', 'min:'.SessionService::MIN_OWNER_EXTEND_MINUTES, 'max:'.SessionService::MAX_EXTEND_MINUTES]
+            : ['required', 'integer', 'min:'.SessionService::MIN_EXTEND_MINUTES, 'max:'.SessionService::MAX_EXTEND_MINUTES, 'multiple_of:'.SessionService::CASHIER_EXTEND_STEP_MINUTES];
+
+        $rules = [
+            'duration_minutes' => $durationRules,
+            'mode' => ['nullable', Rule::in([SessionService::EXTEND_MODE_PAID, SessionService::EXTEND_MODE_FREE])],
             'note' => ['nullable', 'string', 'max:500'],
             'amount' => ['prohibited'],
-        ]);
+        ];
+
+        if ($mode === SessionService::EXTEND_MODE_PAID) {
+            $rules['payment_method'] = ['required', Rule::in(Transaction::METHODS)];
+            $rules['cash_received'] = ['nullable', 'integer', 'min:0', 'max:100000000'];
+        } else {
+            $rules['payment_method'] = ['nullable', Rule::in(Transaction::METHODS)];
+            $rules['cash_received'] = ['nullable', 'integer', 'min:0', 'max:100000000'];
+        }
+
+        $data = $request->validate($rules);
 
         $result = $this->sessions->extend(
-            $request->user(),
+            $user,
             $session,
             (int) $data['duration_minutes'],
             $data,
             $this->idempotencyKey($request),
+            $mode,
         );
 
-        return response()->json([
-            'session' => $result['session'],
-            'transaction' => $result['transaction'],
-            'receipt' => $result['receipt'],
-        ]);
+        return response()->json($result);
     }
 
     public function end(Request $request, KaraokeSession $session)

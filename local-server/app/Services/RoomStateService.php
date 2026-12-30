@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\FnbOrder;
 use App\Models\KaraokeSession;
 use App\Models\MediaCacheEntry;
 use App\Models\PlaybackState;
 use App\Models\QueueItem;
 use App\Models\Room;
+use App\Models\SessionExtensionRequest;
 
 class RoomStateService
 {
@@ -46,6 +48,37 @@ class RoomStateService
             $durationSeconds = $duration !== null ? (int) $duration : null;
         }
 
+        $sessionBill = null;
+        $activeFnbOrdersCount = 0;
+        $pendingExtensionRequest = null;
+        $latestExtensionRequest = null;
+
+        if ($session) {
+            $session->load([
+                'paidExtensions',
+                'fnbOrders.room',
+                'fnbOrders.items',
+                'fnbOrders.processedBy',
+                'fnbOrders.deliveredBy',
+                'fnbOrders.rejectedBy',
+            ]);
+            $sessionBill = Presented::sessionBill($session);
+            $activeFnbOrdersCount = (int) $sessionBill['active_orders_count'];
+
+            $extRequests = SessionExtensionRequest::query()
+                ->with(['room', 'resolvedBy'])
+                ->where('karaoke_session_id', $session->id)
+                ->orderByDesc('requested_at')
+                ->orderByDesc('id')
+                ->get();
+
+            $pending = $extRequests->firstWhere('status', SessionExtensionRequest::STATUS_PENDING);
+            $latest = $extRequests->first();
+
+            $pendingExtensionRequest = $pending ? Presented::extensionRequest($pending) : null;
+            $latestExtensionRequest = $latest ? Presented::extensionRequest($latest) : null;
+        }
+
         return [
             'room' => [
                 'id' => $room->id,
@@ -60,6 +93,10 @@ class RoomStateService
             'tablet_locked' => (bool) $room->is_tablet_locked,
             'license' => $this->license->info(),
             'branding' => Presented::branding(),
+            'active_fnb_orders_count' => $activeFnbOrdersCount,
+            'pending_extension_request' => $pendingExtensionRequest,
+            'latest_extension_request' => $latestExtensionRequest,
+            'session_bill' => $sessionBill,
             'server_time' => now()->toIso8601String(),
         ];
     }

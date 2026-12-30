@@ -1,6 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { initTheme } from '@karaoke/ui';
 import { App } from './App';
+
+initTheme();
 
 const rootElement = document.getElementById('root');
 

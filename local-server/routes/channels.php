@@ -27,3 +27,7 @@ Broadcast::channel('site.monitoring', function (User|Device $actor) {
 Broadcast::channel('site.waitress', function (User|Device $actor) {
     return $actor instanceof User && $actor->is_active;
 });
+
+Broadcast::channel('site.notifications', function (User|Device $actor) {
+    return $actor instanceof User && $actor->is_active;
+});

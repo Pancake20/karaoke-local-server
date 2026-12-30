@@ -25,10 +25,13 @@ export const API_PREFIXES = {
 export const BROADCAST_AUTH_PATH = '/broadcasting/auth';
 
 export const SESSION_WARNING_SECONDS = 300;
+export const TABLET_EXTEND_REMINDER_SECONDS = 900;
 export const SESSION_BILLING_STEP_MINUTES = 60;
 export const SESSION_MIN_DURATION_MINUTES = 60;
 export const SESSION_MAX_DURATION_MINUTES = 720;
-export const SESSION_EXTEND_MIN_MINUTES = 60;
+export const SESSION_EXTEND_MIN_MINUTES = 30;
+export const SESSION_EXTEND_STEP_MINUTES = 30;
+export const SESSION_EXTEND_OWNER_MIN_MINUTES = 1;
 export const SESSION_EXTEND_MAX_MINUTES = 360;
 export const PAIRING_CODE_LENGTH = 6;
 export const PAIRING_CODE_TTL_FALLBACK_SECONDS = 600;
@@ -38,7 +41,7 @@ export const VOLUME_MIN = 0;
 export const VOLUME_MAX = 100;
 
 export const SESSION_DURATION_PRESETS = [60, 120, 180, 240] as const;
-export const SESSION_EXTEND_PRESETS = [60, 120] as const;
+export const SESSION_EXTEND_PRESETS = [30, 60, 90, 120] as const;
 
 export const PAYMENT_METHODS: readonly PaymentMethod[] = [
   'cash',

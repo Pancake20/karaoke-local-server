@@ -6,40 +6,43 @@ import type { FormErrors, LocalRole, RoomType } from '@karaoke/shared';
 import {
   Alert,
   Button,
-  ConfirmDialog,
   DataTable,
   Modal,
   PageHeader,
   TextArea,
   TextInput,
+  alertError,
+  alertSuccess,
+  confirmAction,
   useResource,
-  useToast,
 } from '@karaoke/ui';
 import type { Column } from '@karaoke/ui';
 import { api } from '../api';
 
 export function RoomTypesPage({ role }: { role: LocalRole }) {
-  const toast = useToast();
   const canManage = can(role, 'roomTypes.manage');
   const { data, error, loading, reload } = useResource<RoomType[]>(() => api.listRoomTypes(), []);
   const [editing, setEditing] = useState<RoomType | 'create' | null>(null);
-  const [deleting, setDeleting] = useState<RoomType | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const handleDelete = async () => {
-    if (!deleting) return;
-    setBusy(true);
-    setDeleteError(null);
+  const handleDelete = async (roomType: RoomType) => {
+    const confirmed = await confirmAction({
+      title: 'Hapus tipe ruangan?',
+      text: `Tipe ruangan "${roomType.name}" akan dihapus. Tipe yang masih dipakai ruangan dapat ditolak oleh server.`,
+      confirmLabel: 'Hapus Tipe',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setDeletingId(roomType.id);
     try {
-      await api.deleteRoomType(deleting.id);
-      toast.notify(`Tipe ruangan "${deleting.name}" dihapus.`, 'success');
-      setDeleting(null);
+      await api.deleteRoomType(roomType.id);
+      void alertSuccess(`Tipe ruangan "${roomType.name}" dihapus.`);
       reload();
     } catch (caught) {
-      setDeleteError(errorMessage(caught));
+      void alertError(errorMessage(caught));
     } finally {
-      setBusy(false);
+      setDeletingId(null);
     }
   };
 
@@ -70,10 +73,8 @@ export function RoomTypesPage({ role }: { role: LocalRole }) {
           <Button
             size="sm"
             variant="danger"
-            onClick={() => {
-              setDeleteError(null);
-              setDeleting(row);
-            }}
+            disabled={deletingId === row.id}
+            onClick={() => void handleDelete(row)}
           >
             Hapus
           </Button>
@@ -133,36 +134,14 @@ export function RoomTypesPage({ role }: { role: LocalRole }) {
           roomType={editing === 'create' ? null : editing}
           onClose={() => setEditing(null)}
           onSaved={(saved, isCreate) => {
-            toast.notify(
+            void alertSuccess(
               isCreate ? `Tipe ruangan "${saved.name}" dibuat.` : `Tipe ruangan "${saved.name}" diperbarui.`,
-              'success',
             );
             setEditing(null);
             reload();
           }}
         />
       ) : null}
-
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        title="Hapus tipe ruangan?"
-        message={
-          <div>
-            <p>
-              Tipe ruangan <strong>{deleting?.name}</strong> akan dihapus. Tipe yang masih dipakai ruangan dapat ditolak
-              oleh server.
-            </p>
-            {deleteError ? <Alert tone="danger">{deleteError}</Alert> : null}
-          </div>
-        }
-        confirmLabel="Hapus Tipe"
-        loading={busy}
-        onConfirm={() => void handleDelete()}
-        onCancel={() => {
-          setDeleting(null);
-          setDeleteError(null);
-        }}
-      />
     </div>
   );
 }

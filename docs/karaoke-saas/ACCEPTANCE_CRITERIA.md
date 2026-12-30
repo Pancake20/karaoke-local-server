@@ -134,3 +134,95 @@
 - [ ] Given metadata audit log memuat nilai `null`/`undefined`, UUID, string panjang, dan lebih dari tiga kunci, When `summarizeMetadata()` dipanggil, Then kunci bernilai `null`/`undefined` tidak tampil, UUID dipendekkan menjadi delapan karakter pertama diikuti `…`, nilai panjang dipotong dengan `…`, paling banyak tiga kunci tampil dengan penanda jumlah kunci lainnya, dan metadata tanpa nilai tampil penanda kosong tanpa error.
 - [ ] Given baris Audit Log memiliki metadata terbaca, Then kolom Metadata menampilkan ringkasan ramah dan tombol "Lihat detail" tanpa atribut `title` berisi JSON mentah; Given tombol "Lihat detail" ditekan, Then modal "Detail Metadata" tampil berisi daftar kunci-nilai lengkap (bukan JSON mentah satu blok), dapat ditutup dengan tombol Tutup atau Esc, dan setelah ditutup fokus kembali ke tombol "Lihat detail" pada baris yang sama.
 - [ ] Given perubahan item 104, Then lingkup hanya `cloud/`, `frontend/apps/superadmin/`, dan `frontend/packages/shared/` bila perlu; tidak ada dependency baru; `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` di `frontend/` serta PHPUnit di `cloud/` lulus; audit `modern-web-guidance` dilakukan dan temuannya dilaporkan.
+
+## 11. Demo Produk Publik dan Segmen Demo Landing (item 109, 2026-12-20)
+- [ ] Given landing page dirender, Then segmen `#demo` berada setelah `#alur` dan sebelum `#venue`, memiliki `tablist`/`tab`/`tabpanel` dengan empat tab (Portal kasir, Tablet ruangan, Layar TV, Panggilan waitress) yang dapat diganti lewat klik, panah kiri/kanan, Home/End, Enter, dan Space, serta tautan ke `/demo/`.
+- [ ] Given navigasi landing dirender, Then `NAV_LINKS` memuat "Demo" menuju `/demo/` di header desktop, menu seluler, dan footer, dan tautan `/demo/` tidak dianggap anchor dalam halaman oleh tes tautan `#`.
+- [ ] Given copy fitur Tablet dan langkah alur kerja ke-4 dirender, Then teks menjelaskan pencarian lagu lewat judul, penyanyi, atau kata kunci YouTube di tablet dan tidak lagi menyebut menempel URL YouTube; sisa copy landing tidak memuat klaim tempel/menempel URL.
+- [ ] Given `/demo/` dibangun lewat `npm run build` di `frontend/`, Then `dist/demo/index.html` ada bersama CSS, JS, dan aset lokal (wordmark dan Inter Variable woff2) tanpa CDN/gambar eksternal, dan `infra/nginx/cloud.conf` tidak berubah.
+- [ ] Given `/demo/` dibuka pada lebar 360px, 390px, 768px, 1024px, dan 1440px, Then 15 bagian dek tampil berurutan, `document.documentElement.scrollWidth <= clientWidth`, target sentuh minimal 44px, fokus terlihat, heading berurutan, dan tidak memakai gradient, glow, glass, grid dekoratif, emoji, atau gambar eksternal.
+- [ ] Given `/demo/` memuat bagian Paket, Then data diambil dari `/api/cloud/plans/public` saat halaman dibuka dengan state memuat, kosong, dan gagal yang jujur serta tautan ke `/#paket`, tanpa harga atau batas ruangan hardcoded dan tanpa teks "450/1.000+ bundling lagu".
+- [ ] Given mockup ilustrasi di `/demo/` dirender, Then setiap kelompok angka mockup diberi keterangan bahwa itu ilustrasi dan nominal hanya contoh, dan klaim branding mengikuti kolom nyata (unggah logo PNG/JPEG/WebP maks 1 MB, nama site, tagline, warna primer dan sekunder hex, footer struk); durasi sesi mengikuti PRD (mulai 60-720 menit, perpanjangan 60-360 menit, kelipatan 60 menit).
+- [ ] Given verifikasi item 109, Then `npm test`, `npm run typecheck`, `npm run lint`, dan `npm run build` di `frontend/` lulus, tidak ada dependency baru, tidak ada tes yang dilemahkan, dan audit `modern-web-guidance` serta tangkapan layar headless Chromium pada 1440x900, 768x1024, 390x844, dan 360x800 dilaporkan.
+
+## 12. F&B Tablet, Request Tambah Waktu, Pusat Notifikasi Kasir, Perpanjangan Fleksibel, dan Total Jam Terjual (2026-12-30)
+
+### Menu & Stok F&B (khusus Owner)
+- [ ] Given pengguna berperan `owner`, When membuka menu `/fnb` atau memanggil endpoint CRUD `/api/local/fnb/categories` dan `/api/local/fnb/items`, Then owner dapat menambah, mengubah, dan menghapus kategori (Minuman `drink` / Makanan `food`) serta item F&B dengan mode stok `tracked` (angka stok) maupun `untracked` (toggle Tersedia/Habis) dan unggah/hapus foto item PNG/JPEG/WebP maks 1 MB.
+- [ ] Given pengguna berperan `cashier`, Then menu `/fnb` tidak muncul di navigasi, rute `/fnb` menampilkan Alert "Akses ditolak", dan seluruh endpoint mutasi menu/stok F&B menolak dengan HTTP `403 forbidden`.
+- [ ] Given kategori masih memiliki item atau item memiliki riwayat pesanan, When owner mencoba menghapus, Then server menolak dengan `422 operation_rejected` dan pesan yang jelas tanpa merusak integritas data.
+
+### Pemesanan F&B & Tagihan di Sidebar Tablet
+- [ ] Given ruangan tidak memiliki sesi aktif, Then menu F&B dan panel Tagihan & Pesanan tidak aktif di tablet dan `POST /api/local/room/fnb/orders` ditolak `422 operation_rejected`; token `room_client` ditolak `403 forbidden`; tablet terkunci ditolak `422 operation_rejected`.
+- [ ] Given item F&B berstatus `tracked` dengan stok 0 atau `is_available = false` atau nonaktif, Then item tampil sebagai "Habis" di tablet, tombol pesan nonaktif, dan permintaan langsung ke API ditolak `422 operation_rejected`.
+- [ ] Given item F&B `tracked` memiliki stok terbatas (mis. 1 botol), When dua permintaan pemesanan diajukan untuk item yang sama, Then pengurangan stok atomik di DB memastikan hanya satu pesanan yang berhasil dan pesanan kedua ditolak `422 operation_rejected` tanpa stok negatif (tidak oversell).
+- [ ] Given pesanan F&B berstatus `pending` atau `processing` ditolak kasir/owner dengan alasan, Then status berubah menjadi `rejected` disertai alasan, stok `tracked` dikembalikan secara atomik tepat satu kali, dan nilai pesanan tidak masuk ke tagihan sesi.
+- [ ] Given tablet baru saja mengirim pesanan F&B, When mengirim ulang dalam jendela cooldown (default 5 detik), Then backend menolak `429 too_many_requests` dengan `Retry-After` dan UI tablet menampilkan jeda cooldown untuk mencegah spam.
+- [ ] Given sesi berjalan dengan pesanan F&B aktif, Then pembayaran F&B masuk open bill sesi dan dibayar bersama saat checkout (`POST /api/local/sessions/{id}/end`); sesi prepaid tanpa open bill tetap berakhir tanpa transaksi tambahan.
+- [ ] Given sidebar tablet dalam kondisi expanded maupun collapsed (72px), Then tombol Menu F&B dan Tagihan & Pesanan tampil rapi dengan ikon + badge jumlah pesanan aktif, dan panel Tagihan & Pesanan menampilkan rincian sewa ruangan (durasi awal + perpanjangan berbayar, tanpa kompensasi gratis owner), daftar pesanan F&B real-time (`Menunggu`, `Diproses`, `Diantar`, `Ditolak` + alasan), serta Total Sementara.
+
+### Request Tambahan Waktu di Tablet
+- [ ] Given sesi aktif di tablet, Then tombol "Tambah Waktu" tampil (nonaktif saat terkunci), pengingat halus muncul saat sisa waktu `<= 15 menit`, dan modal menawarkan pilihan `+30`, `+60`, `+90`, `+120` menit beserta estimasi biaya berdasarkan tarif ruangan (`rate_per_hour * menit / 60`).
+- [ ] Given ruangan sudah memiliki 1 request tambah waktu berstatus `pending`, When tablet mengirim request kedua, Then server menolak `409 operation_rejected` (ditegakkan indeks unik parsial per `room_id`) dan UI menampilkan status "Menunggu konfirmasi kasir".
+- [ ] Given kasir/owner menyetujui request tambah waktu, Then status di tablet berubah menjadi Disetujui secara real-time, durasi & `scheduled_end_at` sesi bertambah, timer tablet & Room Client TV otomatis bertambah lewat broadcast `room.state`, dan tagihan sesi bertambah (open bill atau bayar langsung).
+- [ ] Given kasir/owner menolak request tambah waktu dengan alasan, Then status di tablet berubah menjadi Ditolak disertai alasan dan tamu dapat mengajukan ulang bila diperlukan; saat sesi berakhir/kedaluwarsa, request `pending` dibatalkan otomatis.
+
+### Pusat Notifikasi + Bunyi di App Kasir
+- [ ] Given pengguna berperan `cashier` atau `owner` membuka portal kasir, Then pusat notifikasi berlangganan channel privat `site.notifications` lewat Reverb (tanpa polling berat) dan melakukan fetch ulang daftar pending otomatis setiap kali WebSocket reconnect.
+- [ ] Given pesanan F&B baru atau request tambah waktu baru masuk, Then portal menampilkan banner/pop-up, badge merah, label pembeda "Pesanan F&B" vs "Request Tambah Waktu" (nama ruangan, detail item/durasi, catatan, jam), serta memutar bunyi notifikasi lokal bila suara aktif.
+- [ ] Given topbar portal kasir dirender, Then tersedia indikator/toggle "Suara Aktif"/"Suara Bisu" (membuka kunci AudioContext pada interaksi pertama/klik toggle untuk mematuhi autoplay policy browser) serta toggle pengingat bunyi berkala selama masih ada pesanan/request berstatus Menunggu.
+- [ ] Given item notifikasi tampil di portal kasir/owner, Then kasir/owner dapat memproses F&B (`Diproses` -> `Diantar/Selesai` atau `Tolak` + alasan yang mengembalikan stok) dan memproses Request Tambah Waktu (`Setujui` atau `Tolak` + alasan).
+
+### Penambahan Durasi (Kasir vs Owner)
+- [ ] Given pengguna berperan `cashier` memperpanjang sesi via `POST /api/local/sessions/{id}/extend`, Then backend wajib memvalidasi kelipatan 30 menit minimal 30 menit (`minutes % 30 === 0 && minutes >= 30`), menolak nilai seperti 15 atau 45 dengan `422 validation_error`, menolak `mode: "free"` dengan `403 forbidden`, dan UI menampilkan tombol cepat `+30`, `+60`, `+90`, `+120` menit.
+- [ ] Given pengguna berperan `owner` memperpanjang sesi dengan `mode: "paid"` dan menit bebas (mis. 45 menit), Then server menghitung biaya prorata `round(rate_per_hour * minutes / 60)`, memperbarui durasi & tagihan, membuat transaksi + struk, menambahkan ke `paid_duration_minutes` (Total Jam Terjual), dan mencatat ke `local_audit_logs`.
+- [ ] Given pengguna berperan `owner` memperpanjang sesi dengan `mode: "free"` (Gratis / Kompensasi, mis. 20 menit), Then `scheduled_end_at` & timer room/tablet/TV bertambah lewat broadcast `room.state`, biaya tambahan Rp 0, tidak ada transaksi baru, TIDAK menambah `paid_duration_minutes` / Total Jam Terjual, disembunyikan dari rincian tagihan tablet & struk, dan TIDAK menulis baris apa pun ke `local_audit_logs` maupun outbox sinkronisasi audit cloud.
+
+### Dashboard Total Jam Terjual & Verifikasi
+- [ ] Given `GET /api/local/dashboard` dipanggil dengan atau tanpa filter periode (`period=today|7d|30d|month|custom`, `from`, `to`), Then respons menyertakan `total_sold_minutes` dan `total_sold_hours` dari query agregasi SQL/PostgreSQL terindeks atas `paid_duration_minutes` (durasi awal + perpanjangan berbayar, tanpa durasi gratis Owner), sambil mempertahankan seluruh field respons lama.
+- [ ] Given Dashboard Kasir/Owner dirender, Then kartu metrik "Total Jam Terjual" tampil berdampingan dengan Total Sesi / Sesi Hari Ini dan mengikuti filter periode yang dipilih.
+- [ ] Given seluruh perubahan selesai, Then hanya `local-server/`, `frontend/apps/cashier/`, `frontend/apps/tablet/`, `frontend/packages/`, dan dokumen yang berubah (tanpa perubahan `cloud/` maupun `electron/`), audit `modern-web-guidance` dilakukan, PHPUnit backend serta `npm test`, `npm run typecheck`, `npm run lint`, dan `npm run build` di `frontend/` semuanya lulus.
+
+## 13. Penyempurnaan UI & F&B: SweetAlert2, Dropdown Notifikasi Kasir, dan Kategori Tetap Makanan/Minuman (2026-12-30)
+
+### Alert & Konfirmasi SweetAlert2
+- [ ] Given workspace frontend diinstal, Then `sweetalert2` terpasang lokal lewat npm di workspace frontend (di-bundle Vite tanpa CDN eksternal sehingga bekerja penuh di LAN offline).
+- [ ] Given `@karaoke/ui` diekspor, Then tersedia wrapper helper bersama (`alertSuccess`, `alertError`, `alertWarning`, `alertInfo`, `confirmAction`, `promptInput`) memakai `sweetalert2` dengan gaya selaras token desain Void (`--kk-*`, font Inter Variable, tombol aksesibel dengan target sentuh >= 44px, fokus terlihat `--kk-accent-strong`, dukungan keyboard/Escape, tanpa gradient/glow/glass).
+- [ ] Given pengguna melakukan aksi penting atau destruktif di webapp Kasir dan Tablet (hapus menu F&B, hapus ruangan/tipe ruangan/pengguna, cabut perangkat, lepas tablet, panggil waitress, tolak pesanan F&B dengan input alasan, tolak request tambah waktu dengan input alasan), Then konfirmasi/prompt/alert memakai helper SweetAlert2 dan tidak ada `window.alert`/`window.confirm`/`window.prompt` di Kasir maupun Tablet.
+- [ ] Given test suite Vitest/jsdom dijalankan, Then wrapper SweetAlert2 dan komponen yang memanggilnya teruji rapi tanpa error.
+
+### Pusat Notifikasi Kasir berbentuk Dropdown
+- [ ] Given `CashierNotificationCenter` dirender di topbar Kasir/Owner, Then tombol ikon lonceng memiliki `aria-haspopup="true"` dan `aria-expanded`, dan saat diklik membuka dropdown ringkas yang menempel langsung di bawah tombol lonceng (bukan side drawer, modal penuh, atau panel blok terpisah).
+- [ ] Given dropdown notifikasi terbuka, When pengguna menekan tombol `Escape` atau mengklik di luar area dropdown, Then dropdown menutup otomatis dan fokus tetap rapi.
+- [ ] Given dropdown notifikasi terbuka pada viewport sempit (mis. 390px), Then dropdown responsif tanpa overflow horizontal halaman.
+- [ ] Given pesanan F&B atau request tambah waktu masuk lewat Laravel Reverb (`site.notifications`) atau saat reconnect, Then badge jumlah pending/aktif terbarui, toggle Suara Aktif/Bisu dan Pengingat Berkala 30 detik tetap berfungsi, label pembeda Pesanan F&B vs Request Tambah Waktu tampil jelas, dan tombol aksi langsung (`Proses`, `Diantar / Selesai`, `Setujui`, serta `Tolak` dengan input alasan lewat SweetAlert2) bekerja penuh.
+
+### Menu F&B - Kategori Tetap Makanan & Minuman (Tanpa Kategori Kustom)
+- [ ] Given database PostgreSQL existing yang sudah memiliki baris `fnb_categories` dan `fnb_items` maupun database fresh, When `php artisan migrate --force` dijalankan, Then kolom `fnb_items.category` (`food` | `drink`) tersedia, baris lama ter-backfill dari `fnb_categories.group_type`, dan `fnb_items.category_id` menjadi nullable/tidak wajib tanpa kehilangan data.
+- [ ] Given `POST /api/local/fnb/items` atau `PUT/PATCH /api/local/fnb/items/{id}` dipanggil oleh `owner` dengan `category: "food"` atau `category: "drink"` tanpa `category_id`, Then request berhasil, respons memuat `category` (`food` | `drink`), `category_label` (`Makanan` | `Minuman`), dan `group_type` konsisten; nilai `category` selain `food`/`drink` ditolak `422 validation_error`; role `cashier` tetap ditolak `403 forbidden`.
+- [ ] Given route CRUD kategori kustom `/api/local/fnb/categories*` telah dihapus, Then endpoint tersebut tidak lagi terdaftar di `routes/api.php` dan tidak dipanggil oleh frontend.
+- [ ] Given halaman `/fnb` Owner dibuka, Then hanya tampil pengelolaan Item Menu & Stok F&B dengan pilihan kategori langsung **Makanan** / **Minuman** dan filter tab **Semua / Makanan / Minuman** tanpa tab atau form kategori kustom.
+- [ ] Given Tablet (`FnbOrderPanel`) dibuka saat sesi aktif, Then tab filter langsung menampilkan **Semua / Makanan / Minuman** tanpa daftar kategori kustom terpisah, sedangkan pemesanan atomik anti-oversell, pengembalian stok saat ditolak, mode stok `tracked`/`untracked`, dan open bill checkout tetap bekerja penuh.
+
+### Verifikasi & Ruang Lingkup
+- [ ] Given perubahan selesai, Then `cloud/`, `electron/`, `frontend/apps/superadmin/`, dan `frontend/apps/landing/` tidak diubah; audit `modern-web-guidance` dilakukan; PHPUnit lulus di SQLite `:memory:` dan PostgreSQL 16 (termasuk uji migrasi fresh + upgrade); serta `npm test`, `npm run typecheck`, `npm run lint`, dan `npm run build` di `frontend/` semuanya lulus.
+
+## 14. Dark Mode Default & Light Mode dengan Tombol Toggle Ikon (2026-12-30)
+
+### Tema Default, Persistensi, dan Anti-FOUC
+- [ ] Given pengguna membuka webapp Kasir, Tablet, atau Superadmin tanpa nilai tersimpan di `localStorage`, Then tema aktif adalah Dark Mode (`data-theme="dark"`, `color-scheme: dark`) dan tidak jatuh otomatis ke Light Mode meskipun OS memakai preferensi terang.
+- [ ] Given pengguna menekan tombol `ThemeToggle` dari Dark Mode, Then `data-theme` berubah ke `"light"`, `color-scheme` menjadi `"light"`, dan nilai `'light'` tersimpan pada kunci `localStorage` `void.theme`; ketika halaman di-reload atau komponen di-mount ulang, tema `'light'` langsung dipulihkan tanpa kilatan putih/gelap (FOUC) berkat skrip init sinkron di `index.html`.
+- [ ] Given akses `localStorage` diblokir browser, When pengguna menekan `ThemeToggle`, Then perpindahan tema tetap bekerja pada sesi aktif tanpa error atau crash.
+
+### Tombol Toggle Khusus Ikon (`ThemeToggle`) & Penempatan
+- [ ] Given `ThemeToggle` dirender di `@karaoke/ui`, Then tombol hanya menampilkan ikon SVG `SunIcon` atau `MoonIcon` (`aria-hidden="true"`, `focusable="false"`) tanpa teks label terlihat di samping ikon, berukuran target sentuh minimal `44x44px`, memiliki `aria-label` dan `title` dinamis (`"Ganti ke mode terang"` saat dark, `"Ganti ke mode gelap"` saat light), serta focus ring terlihat `--kk-accent-strong`.
+- [ ] Given portal Kasir dan Superadmin dirender, Then `ThemeToggle` tampil di topbar `AppShell` (`Layout.tsx`) dan di pojok atas halaman Login (`AuthLayout.tsx`).
+- [ ] Given webapp Tablet dirender, Then `ThemeToggle` tampil di area kanan topbar `RoomPage` (tanpa mengganggu strip pencarian `.kk-tablet-search-strip` atau invariant grid tablet) serta di pojok atas halaman Pairing (`AuthLayout.tsx`).
+
+### Kualitas Visual, Wordmark, SweetAlert2, Notifikasi, dan Struk Cetak
+- [ ] Given Dark Mode maupun Light Mode aktif, Then seluruh kartu bento, tabel, input/select/textarea, modal, badge status, tab, sidebar collapse, panel F&B & Tagihan Tablet, popup SweetAlert2 (`.kk-swal-*`), dan dropdown Pusat Notifikasi Kasir mengikuti token `--kk-*` tema aktif dengan kontras teks >= 4.5:1 dan kontras elemen UI/fokus >= 3:1, tanpa gradient/glow/glass atau nilai palet lama.
+- [ ] Given Dark Mode aktif pada `AppShell`, Then sidebar menampilkan wordmark Void terang (`void-wordmark-light.png`); Given Light Mode aktif, Then sidebar menampilkan wordmark Void gelap (`void-wordmark.png`); pada `AuthLayout`, panel brand gelap tetap memakai `void-wordmark-light.png` atau logo unggahan site.
+- [ ] Given struk cetak (`.kk-receipt` / `@media print`) dirender saat Dark Mode maupun Light Mode aktif, Then warna struk tetap teks `#111111` di atas latar `#ffffff`.
+
+### Verifikasi & Batasan Lingkup
+- [ ] Given perubahan selesai, Then commit pertama memperbarui `DESIGN.md`, `docs/karaoke-saas/PRD.md`, dan `docs/karaoke-saas/ACCEPTANCE_CRITERIA.md` sebelum kode; tidak ada perubahan di `local-server/`, `cloud/`, `electron/`, maupun `frontend/apps/landing/`; `npx modern-web-guidance legacy-scan frontend/packages/ui/src frontend/apps/cashier/src frontend/apps/tablet/src frontend/apps/superadmin/src` menghasilkan 0 findings; serta `npm test`, `npm run typecheck`, `npm run lint`, dan `npm run build` di `frontend/` semuanya lulus.

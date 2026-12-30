@@ -3,11 +3,17 @@
 namespace App\Services;
 
 use App\Models\Device;
+use App\Models\FnbCategory;
+use App\Models\FnbItem;
+use App\Models\FnbOrder;
+use App\Models\FnbOrderItem;
 use App\Models\KaraokeSession;
 use App\Models\PlaybackState;
 use App\Models\QueueItem;
 use App\Models\Room;
 use App\Models\RoomType;
+use App\Models\SessionExtension;
+use App\Models\SessionExtensionRequest;
 use App\Models\SiteBranding;
 use App\Models\SiteLicenseCache;
 use App\Models\Transaction;
@@ -114,6 +120,12 @@ final class Presented
     {
         $room = $session->relationLoaded('room') ? $session->room : $session->room()->first();
         $cashier = $session->relationLoaded('cashier') ? $session->cashier : $session->cashier()->first();
+        $fnbUnpaid = $session->unpaidFnbAmount();
+        $extensionUnpaid = $session->unpaidExtensionAmount();
+        $unpaidTotal = $fnbUnpaid + $extensionUnpaid;
+        $paidMinutes = $session->paid_duration_minutes > 0
+            ? (int) $session->paid_duration_minutes
+            : max(0, (int) $session->duration_minutes - (int) ($session->free_duration_minutes ?? 0));
 
         return [
             'id' => $session->id,
@@ -126,9 +138,13 @@ final class Presented
             'actual_end_at' => self::iso($session->actual_end_at),
             'status' => $session->status,
             'duration_minutes' => (int) $session->duration_minutes,
+            'paid_duration_minutes' => $paidMinutes,
             'rate_per_hour' => (int) $session->rate_per_hour,
             'total_amount' => (int) $session->total_amount,
             'is_prepaid' => $session->isPrepaid(),
+            'fnb_unpaid_amount' => $fnbUnpaid,
+            'extension_unpaid_amount' => $extensionUnpaid,
+            'unpaid_bill_amount' => $unpaidTotal,
         ];
     }
 
@@ -191,6 +207,188 @@ final class Presented
             'resolved_by_user_id' => $call->resolved_by_user_id,
             'resolved_by_name' => $resolvedBy?->name,
             'resolution' => $call->resolution,
+        ];
+    }
+
+    public static function fnbCategory(FnbCategory $category): array
+    {
+        $itemsCount = $category->relationLoaded('items')
+            ? $category->items->count()
+            : ($category->items_count ?? $category->items()->count());
+
+        return [
+            'id' => $category->id,
+            'name' => $category->name,
+            'group_type' => $category->group_type,
+            'sort_order' => (int) $category->sort_order,
+            'is_active' => (bool) $category->is_active,
+            'items_count' => (int) $itemsCount,
+            'created_at' => self::iso($category->created_at),
+            'updated_at' => self::iso($category->updated_at),
+        ];
+    }
+
+    public static function fnbItem(FnbItem $item): array
+    {
+        $category = in_array($item->category, FnbItem::CATEGORIES, true)
+            ? $item->category
+            : FnbItem::CATEGORY_DRINK;
+        $categoryLabel = $category === FnbItem::CATEGORY_FOOD ? 'Makanan' : 'Minuman';
+        $imageUrl = '';
+
+        if (filled($item->image_data)) {
+            $version = substr(hash('sha256', $item->image_data.$item->updated_at), 0, 12);
+            $imageUrl = rtrim((string) config('app.url'), '/').'/api/local/fnb/items/'.$item->id.'/image?v='.$version;
+        }
+
+        $isOutOfStock = ! $item->isOrderable();
+
+        return [
+            'id' => $item->id,
+            'category' => $category,
+            'category_label' => $categoryLabel,
+            'category_id' => $item->category_id,
+            'category_name' => $categoryLabel,
+            'group_type' => $category,
+            'name' => $item->name,
+            'description' => (string) ($item->description ?? ''),
+            'price' => (int) $item->price,
+            'stock_mode' => $item->stock_mode,
+            'stock_quantity' => (int) $item->stock_quantity,
+            'is_available' => (bool) $item->is_available,
+            'is_active' => (bool) $item->is_active,
+            'can_order' => ! $isOutOfStock,
+            'is_out_of_stock' => $isOutOfStock,
+            'image_url' => $imageUrl,
+            'sort_order' => (int) $item->sort_order,
+            'created_at' => self::iso($item->created_at),
+            'updated_at' => self::iso($item->updated_at),
+        ];
+    }
+
+    public static function fnbOrderItem(FnbOrderItem $item): array
+    {
+        return [
+            'id' => $item->id,
+            'fnb_item_id' => $item->fnb_item_id,
+            'item_name' => $item->item_name,
+            'unit_price' => (int) $item->unit_price,
+            'quantity' => (int) $item->quantity,
+            'subtotal' => (int) $item->subtotal,
+            'stock_mode' => $item->stock_mode,
+        ];
+    }
+
+    public static function fnbOrder(FnbOrder $order): array
+    {
+        $room = $order->relationLoaded('room') ? $order->room : $order->room()->first();
+        $items = $order->relationLoaded('items') ? $order->items : $order->items()->get();
+        $processedBy = $order->relationLoaded('processedBy') ? $order->processedBy : $order->processedBy()->first();
+        $deliveredBy = $order->relationLoaded('deliveredBy') ? $order->deliveredBy : $order->deliveredBy()->first();
+        $rejectedBy = $order->relationLoaded('rejectedBy') ? $order->rejectedBy : $order->rejectedBy()->first();
+
+        return [
+            'id' => $order->id,
+            'room_id' => $order->room_id,
+            'room_name' => $room?->name ?? '',
+            'session_id' => $order->karaoke_session_id,
+            'device_id' => $order->device_id,
+            'status' => $order->status,
+            'subtotal_amount' => (int) $order->subtotal_amount,
+            'is_settled' => (bool) $order->is_settled,
+            'note' => (string) ($order->note ?? ''),
+            'rejection_reason' => $order->rejection_reason,
+            'ordered_at' => self::iso($order->ordered_at),
+            'processed_at' => self::iso($order->processed_at),
+            'processed_by_name' => $processedBy?->name,
+            'delivered_at' => self::iso($order->delivered_at),
+            'delivered_by_name' => $deliveredBy?->name,
+            'rejected_at' => self::iso($order->rejected_at),
+            'rejected_by_name' => $rejectedBy?->name,
+            'items' => $items->map(fn (FnbOrderItem $item) => self::fnbOrderItem($item))->values()->all(),
+        ];
+    }
+
+    public static function extensionRequest(SessionExtensionRequest $request): array
+    {
+        $room = $request->relationLoaded('room') ? $request->room : $request->room()->first();
+        $resolvedBy = $request->relationLoaded('resolvedBy') ? $request->resolvedBy : $request->resolvedBy()->first();
+
+        return [
+            'id' => $request->id,
+            'room_id' => $request->room_id,
+            'room_name' => $room?->name ?? '',
+            'session_id' => $request->karaoke_session_id,
+            'device_id' => $request->device_id,
+            'duration_minutes' => (int) $request->duration_minutes,
+            'estimated_amount' => (int) $request->estimated_amount,
+            'status' => $request->status,
+            'note' => (string) ($request->note ?? ''),
+            'rejection_reason' => $request->rejection_reason,
+            'requested_at' => self::iso($request->requested_at),
+            'resolved_at' => self::iso($request->resolved_at),
+            'resolved_by_name' => $resolvedBy?->name,
+        ];
+    }
+
+    /**
+     * Present the guest-facing session bill breakdown.
+     * Deliberately excludes any Owner free/compensation extensions!
+     */
+    public static function sessionBill(KaraokeSession $session): array
+    {
+        $initialMinutes = (int) ($session->initial_duration_minutes ?? max(0, $session->duration_minutes - (int) ($session->free_duration_minutes ?? 0)));
+        $initialAmount = (int) round((int) $session->rate_per_hour * $initialMinutes / 60);
+
+        $paidExtensions = $session->relationLoaded('paidExtensions')
+            ? $session->paidExtensions
+            : $session->paidExtensions()->get();
+
+        // Fallback for legacy sessions started before session_extensions existed:
+        // derive paid extensions from prepaid extend transactions if no session_extensions exist.
+        $extensionItems = $paidExtensions->map(fn (SessionExtension $ext) => [
+            'id' => $ext->id,
+            'duration_minutes' => (int) $ext->duration_minutes,
+            'amount' => (int) $ext->amount,
+            'is_paid' => (bool) $ext->is_paid,
+            'created_at' => self::iso($ext->created_at),
+        ])->values()->all();
+
+        $paidExtensionMinutes = (int) $paidExtensions->sum('duration_minutes');
+        $paidExtensionAmount = (int) $paidExtensions->sum('amount');
+        $unpaidExtensionAmount = (int) $paidExtensions->where('is_paid', false)->sum('amount');
+
+        $roomTotalAmount = $initialAmount + $paidExtensionAmount;
+        $roomPaidUpfrontAmount = $initialAmount + ($paidExtensionAmount - $unpaidExtensionAmount);
+
+        $orders = $session->relationLoaded('fnbOrders')
+            ? $session->fnbOrders
+            : $session->fnbOrders()->with(['room', 'items', 'processedBy', 'deliveredBy', 'rejectedBy'])->get();
+
+        $nonRejectedOrders = $orders->filter(fn (FnbOrder $order) => $order->status !== FnbOrder::STATUS_REJECTED);
+        $fnbTotalAmount = (int) $nonRejectedOrders->sum('subtotal_amount');
+        $fnbUnpaidAmount = (int) $nonRejectedOrders->where('is_settled', false)->sum('subtotal_amount');
+        $activeOrdersCount = $orders->filter(fn (FnbOrder $order) => in_array($order->status, FnbOrder::ACTIVE_STATUSES, true))->count();
+
+        $unpaidTotalAmount = $fnbUnpaidAmount + $unpaidExtensionAmount;
+        $grandTotalAmount = $roomTotalAmount + $fnbTotalAmount;
+
+        return [
+            'session_id' => $session->id,
+            'initial_duration_minutes' => $initialMinutes,
+            'initial_room_amount' => $initialAmount,
+            'paid_extension_minutes' => $paidExtensionMinutes,
+            'paid_extension_amount' => $paidExtensionAmount,
+            'extensions' => $extensionItems,
+            'room_total_amount' => $roomTotalAmount,
+            'room_paid_upfront_amount' => $roomPaidUpfrontAmount,
+            'fnb_total_amount' => $fnbTotalAmount,
+            'fnb_unpaid_amount' => $fnbUnpaidAmount,
+            'extension_unpaid_amount' => $unpaidExtensionAmount,
+            'unpaid_total_amount' => $unpaidTotalAmount,
+            'grand_total_amount' => $grandTotalAmount,
+            'active_orders_count' => $activeOrdersCount,
+            'orders' => $orders->map(fn (FnbOrder $order) => self::fnbOrder($order))->values()->all(),
         ];
     }
 

@@ -14,14 +14,15 @@ import {
   Alert,
   Badge,
   Button,
-  ConfirmDialog,
   DataTable,
   Modal,
   PageHeader,
   Select,
   TextInput,
+  alertError,
+  alertSuccess,
+  confirmAction,
   useResource,
-  useToast,
 } from '@karaoke/ui';
 import type { Column } from '@karaoke/ui';
 import { api } from '../api';
@@ -39,31 +40,33 @@ interface LoadedData {
 }
 
 export function RoomsPage({ role }: { role: LocalRole }) {
-  const toast = useToast();
   const canManage = can(role, 'rooms.manage');
   const { data, error, loading, reload } = useResource<LoadedData>(async () => {
     const [rooms, roomTypes] = await Promise.all([api.listRooms(), api.listRoomTypes()]);
     return { rooms, roomTypes };
   }, []);
   const [editing, setEditing] = useState<Room | 'create' | null>(null);
-  const [deleting, setDeleting] = useState<Room | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [lockingId, setLockingId] = useState<string | null>(null);
 
-  const handleDelete = async () => {
-    if (!deleting) return;
-    setBusy(true);
-    setDeleteError(null);
+  const handleDelete = async (room: Room) => {
+    const confirmed = await confirmAction({
+      title: 'Hapus ruangan?',
+      text: `Ruangan "${room.name}" akan dihapus permanen. Ruangan dengan sesi aktif tidak dapat dihapus.`,
+      confirmLabel: 'Hapus Ruangan',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setDeletingId(room.id);
     try {
-      await api.deleteRoom(deleting.id);
-      toast.notify(`Ruangan "${deleting.name}" dihapus.`, 'success');
-      setDeleting(null);
+      await api.deleteRoom(room.id);
+      void alertSuccess(`Ruangan "${room.name}" dihapus.`);
       reload();
     } catch (caught) {
-      setDeleteError(errorMessage(caught));
+      void alertError(errorMessage(caught));
     } finally {
-      setBusy(false);
+      setDeletingId(null);
     }
   };
 
@@ -71,13 +74,12 @@ export function RoomsPage({ role }: { role: LocalRole }) {
     setLockingId(room.id);
     try {
       const updated = await api.toggleRoomLock(room.id);
-      toast.notify(
+      void alertSuccess(
         updated.is_tablet_locked ? `Tablet ${room.name} dikunci.` : `Kunci tablet ${room.name} dibuka.`,
-        'success',
       );
       reload();
     } catch (caught) {
-      toast.notify(errorMessage(caught), 'error');
+      void alertError(errorMessage(caught));
     } finally {
       setLockingId(null);
     }
@@ -148,10 +150,8 @@ export function RoomsPage({ role }: { role: LocalRole }) {
               <Button
                 size="sm"
                 variant="danger"
-                onClick={() => {
-                  setDeleteError(null);
-                  setDeleting(row);
-                }}
+                disabled={deletingId === row.id}
+                onClick={() => void handleDelete(row)}
               >
                 Hapus
               </Button>
@@ -216,33 +216,12 @@ export function RoomsPage({ role }: { role: LocalRole }) {
           roomTypes={data.roomTypes}
           onClose={() => setEditing(null)}
           onSaved={(saved, isCreate) => {
-            toast.notify(isCreate ? `Ruangan "${saved.name}" dibuat.` : `Ruangan "${saved.name}" diperbarui.`, 'success');
+            void alertSuccess(isCreate ? `Ruangan "${saved.name}" dibuat.` : `Ruangan "${saved.name}" diperbarui.`);
             setEditing(null);
             reload();
           }}
         />
       ) : null}
-
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        title="Hapus ruangan?"
-        message={
-          <div>
-            <p>
-              Ruangan <strong>{deleting?.name}</strong> akan dihapus permanen. Ruangan dengan sesi aktif tidak dapat
-              dihapus.
-            </p>
-            {deleteError ? <Alert tone="danger">{deleteError}</Alert> : null}
-          </div>
-        }
-        confirmLabel="Hapus Ruangan"
-        loading={busy}
-        onConfirm={() => void handleDelete()}
-        onCancel={() => {
-          setDeleting(null);
-          setDeleteError(null);
-        }}
-      />
     </div>
   );
 }

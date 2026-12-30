@@ -157,4 +157,27 @@ describe('cashier DashboardPage', () => {
     expect(screen.getByText('Local server tidak dapat dihubungi')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeTruthy();
   });
+
+  it('displays Total Jam Terjual alongside sessions and reloads when changing period filter', async () => {
+    const base = dashboardFixture();
+    vi.mocked(api.getDashboard).mockResolvedValue({
+      ...base,
+      stats: {
+        ...base.stats,
+        total_sold_minutes: 150,
+        total_sold_hours: 2.5,
+      },
+    });
+    const { container } = renderPage('owner');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    const metrics = metricCards(container);
+    expect(metrics.get('Total Jam Terjual')?.textContent).toContain('2,5 jam');
+    expect(metrics.get('Total Jam Terjual')?.textContent).toContain('150 menit berbayar');
+
+    fireEvent.click(screen.getByRole('button', { name: '7 Hari Terakhir' }));
+    await waitFor(() =>
+      expect(api.getDashboard).toHaveBeenCalledWith({ period: '7d', from: undefined, to: undefined }),
+    );
+  });
 });

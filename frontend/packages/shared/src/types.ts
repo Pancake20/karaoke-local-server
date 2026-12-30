@@ -313,9 +313,13 @@ export interface KaraokeSession {
   actual_end_at: IsoDateString | null;
   status: SessionStatus;
   duration_minutes: number;
+  paid_duration_minutes?: number;
   rate_per_hour: number;
   total_amount: number;
   is_prepaid: boolean;
+  fnb_unpaid_amount?: number;
+  extension_unpaid_amount?: number;
+  unpaid_bill_amount?: number;
   preparation_seconds?: number;
   preparation_ends_at?: IsoDateString;
   playback_started_at?: IsoDateString | null;
@@ -328,6 +332,14 @@ export interface RoomSummary extends Room {
   queue_count: number;
 }
 
+export type DashboardPeriodPreset = 'today' | '7d' | '30d' | 'month' | 'custom';
+
+export interface DashboardPeriod {
+  preset: DashboardPeriodPreset;
+  from: string;
+  to: string;
+}
+
 export interface DashboardStats {
   active_sessions: number;
   available_rooms: number;
@@ -336,10 +348,16 @@ export interface DashboardStats {
   today_revenue: number;
   today_sessions: number;
   today_transactions: number;
+  period_revenue?: number;
+  period_sessions?: number;
+  period_transactions?: number;
+  total_sold_minutes?: number;
+  total_sold_hours?: number;
 }
 
 export interface Dashboard {
   site: { name: string; site_code: string };
+  period?: DashboardPeriod;
   rooms: RoomSummary[];
   license: LicenseInfo;
   stats: DashboardStats;
@@ -451,6 +469,159 @@ export interface RoomState {
   tablet_locked: boolean;
   license: LicenseInfo;
   branding?: Branding;
+  active_fnb_orders_count?: number;
+  pending_extension_request?: SessionExtensionRequest | null;
+  latest_extension_request?: SessionExtensionRequest | null;
+  session_bill?: SessionBill | null;
+  server_time: IsoDateString;
+}
+
+export type FnbCategoryType = 'food' | 'drink';
+export type FnbGroupType = FnbCategoryType;
+export type FnbStockMode = 'tracked' | 'untracked';
+export type FnbOrderStatus = 'pending' | 'processing' | 'delivered' | 'rejected';
+export type ExtensionRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export type SessionExtendMode = 'paid' | 'free';
+
+export interface FnbItem {
+  id: Uuid;
+  category: FnbCategoryType;
+  category_label?: string;
+  category_id?: Uuid | null;
+  category_name?: string;
+  group_type?: FnbCategoryType;
+  name: string;
+  description: string;
+  price: number;
+  stock_mode: FnbStockMode;
+  stock_quantity: number;
+  is_available: boolean;
+  is_active: boolean;
+  can_order: boolean;
+  is_out_of_stock: boolean;
+  image_url: string;
+  sort_order: number;
+  created_at?: IsoDateString;
+  updated_at?: IsoDateString;
+}
+
+export interface FnbItemInput {
+  category: FnbCategoryType;
+  name: string;
+  description?: string;
+  price: number;
+  stock_mode: FnbStockMode;
+  stock_quantity?: number;
+  is_available?: boolean;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export interface FnbOrderItem {
+  id: Uuid;
+  fnb_item_id: Uuid;
+  item_name: string;
+  unit_price: number;
+  quantity: number;
+  subtotal: number;
+  stock_mode: FnbStockMode;
+}
+
+export interface FnbOrder {
+  id: Uuid;
+  room_id: Uuid;
+  room_name: string;
+  session_id: Uuid;
+  device_id: Uuid | null;
+  status: FnbOrderStatus;
+  subtotal_amount: number;
+  is_settled: boolean;
+  note: string;
+  rejection_reason: string | null;
+  ordered_at: IsoDateString;
+  processed_at: IsoDateString | null;
+  processed_by_name: string | null;
+  delivered_at: IsoDateString | null;
+  delivered_by_name: string | null;
+  rejected_at: IsoDateString | null;
+  rejected_by_name: string | null;
+  items: FnbOrderItem[];
+}
+
+export interface FnbOrderCreateInput {
+  items: Array<{ fnb_item_id: Uuid; quantity: number }>;
+  note?: string;
+}
+
+export interface RoomFnbMenuResponse {
+  can_order: boolean;
+  cooldown_seconds: number;
+  items: FnbItem[];
+}
+
+export interface SessionExtensionItem {
+  id: Uuid;
+  duration_minutes: number;
+  amount: number;
+  is_paid: boolean;
+  created_at: IsoDateString;
+}
+
+export interface SessionBill {
+  session_id: Uuid;
+  initial_duration_minutes: number;
+  initial_room_amount: number;
+  paid_extension_minutes: number;
+  paid_extension_amount: number;
+  extensions: SessionExtensionItem[];
+  room_total_amount: number;
+  room_paid_upfront_amount: number;
+  fnb_total_amount: number;
+  fnb_unpaid_amount: number;
+  extension_unpaid_amount: number;
+  unpaid_total_amount: number;
+  grand_total_amount: number;
+  active_orders_count: number;
+  orders: FnbOrder[];
+}
+
+export interface SessionExtensionRequest {
+  id: Uuid;
+  room_id: Uuid;
+  room_name: string;
+  session_id: Uuid;
+  device_id: Uuid | null;
+  duration_minutes: number;
+  estimated_amount: number;
+  status: ExtensionRequestStatus;
+  note: string;
+  rejection_reason: string | null;
+  requested_at: IsoDateString;
+  resolved_at: IsoDateString | null;
+  resolved_by_name: string | null;
+}
+
+export interface SessionExtensionRequestInput {
+  duration_minutes: number;
+  note?: string;
+}
+
+export interface ApproveExtensionRequestInput {
+  payment_method?: PaymentMethod;
+  cash_received?: number;
+  note?: string;
+}
+
+export interface ApproveExtensionRequestResponse {
+  request: SessionExtensionRequest;
+  session: KaraokeSession;
+  transaction?: Transaction;
+  receipt?: Receipt;
+}
+
+export interface NotificationsSummaryResponse {
+  fnb_orders: FnbOrder[];
+  extension_requests: SessionExtensionRequest[];
   server_time: IsoDateString;
 }
 
@@ -536,15 +707,18 @@ export interface SessionStartResponse {
 
 export interface SessionExtendInput {
   duration_minutes: number;
-  payment_method: PaymentMethod;
+  mode?: SessionExtendMode;
+  payment_method?: PaymentMethod;
   cash_received?: number;
   note?: string;
 }
 
 export interface SessionExtendResponse {
   session: KaraokeSession;
-  transaction: Transaction;
-  receipt: Receipt;
+  transaction?: Transaction;
+  receipt?: Receipt;
+  mode?: SessionExtendMode;
+  added_minutes?: number;
 }
 
 export interface SessionEndInput {

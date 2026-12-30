@@ -3,10 +3,13 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\FnbOrder;
 use App\Models\KaraokeSession;
 use App\Models\PlaybackState;
 use App\Models\QueueItem;
 use App\Models\Room;
+use App\Models\SessionExtension;
+use App\Models\SessionExtensionRequest;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\WaitressCall;
@@ -20,11 +23,19 @@ class SessionService
 
     public const MAX_START_MINUTES = 720;
 
-    public const MIN_EXTEND_MINUTES = 60;
+    public const MIN_EXTEND_MINUTES = 30;
+
+    public const CASHIER_EXTEND_STEP_MINUTES = 30;
+
+    public const MIN_OWNER_EXTEND_MINUTES = 1;
 
     public const MAX_EXTEND_MINUTES = 360;
 
     public const MAX_TOTAL_MINUTES = 720;
+
+    public const EXTEND_MODE_PAID = 'paid';
+
+    public const EXTEND_MODE_FREE = 'free';
 
     public const IDEMPOTENCY_ACTION_START = 'start';
 
@@ -90,6 +101,9 @@ class SessionService
                     'cashier_id' => $cashier->id,
                     'status' => KaraokeSession::STATUS_ACTIVE,
                     'duration_minutes' => $durationMinutes,
+                    'initial_duration_minutes' => $durationMinutes,
+                    'paid_duration_minutes' => $durationMinutes,
+                    'free_duration_minutes' => 0,
                     'rate_per_hour' => (int) $room->hourly_rate,
                     'started_at' => $startedAt,
                     'scheduled_end_at' => $startedAt->copy()->addMinutes($durationMinutes),
@@ -155,12 +169,76 @@ class SessionService
     }
 
     /**
-     * Extend an active session and record the prepaid hourly payment upfront.
+     * Extend an active session.
+     * - Cashier: paid only, multiples of 30 minutes (>= 30).
+     * - Owner: flexible minutes (>= 1), either paid (prorata, logged, counted in sold hours)
+     *   or free/compensation (Rp 0, hidden from bill, excluded from sold hours, zero audit logs).
      *
-     * @return array{session:array,transaction:array,receipt:array}
+     * @return array{session:array,transaction?:array,receipt?:array,mode?:string,added_minutes?:int}
      */
-    public function extend(User $cashier, KaraokeSession $session, int $durationMinutes, array $data, ?string $idempotencyKey = null): array
-    {
+    public function extend(
+        User $cashier,
+        KaraokeSession $session,
+        int $durationMinutes,
+        array $data,
+        ?string $idempotencyKey = null,
+        string $mode = self::EXTEND_MODE_PAID,
+    ): array {
+        if ($mode === self::EXTEND_MODE_FREE) {
+            if (! $cashier->isOwner()) {
+                throw ApiException::forbidden('Hanya owner yang dapat menambahkan durasi gratis.');
+            }
+
+            $fresh = DB::transaction(function () use ($session, $durationMinutes) {
+                $this->license->assertCanExtend();
+
+                $fresh = KaraokeSession::query()->lockForUpdate()->find($session->id);
+
+                if (! $fresh || ! $fresh->isActive()) {
+                    throw ApiException::operationRejected([], 'Sesi sudah berakhir.');
+                }
+
+                if ($fresh->duration_minutes + $durationMinutes > self::MAX_TOTAL_MINUTES) {
+                    throw ApiException::operationRejected(
+                        ['duration_minutes' => ['Total durasi sesi tidak boleh melebihi 720 menit.']],
+                        'Total durasi sesi tidak boleh melebihi 720 menit.'
+                    );
+                }
+
+                $periodStart = $fresh->scheduled_end_at->copy();
+
+                // Intentionally does NOT update paid_duration_minutes, total_amount, transactions,
+                // session_extensions, or local_audit_logs (silent owner compensation).
+                $fresh->update([
+                    'duration_minutes' => $fresh->duration_minutes + $durationMinutes,
+                    'free_duration_minutes' => (int) ($fresh->free_duration_minutes ?? 0) + $durationMinutes,
+                    'scheduled_end_at' => $periodStart->copy()->addMinutes($durationMinutes),
+                    'warning_sent_at' => null,
+                ]);
+
+                return $fresh;
+            });
+
+            $room = $fresh->room;
+
+            if ($room) {
+                Realtime::roomState($room, 'session.extended');
+                Realtime::siteMonitoring($room, 'session.extended');
+            }
+
+            return [
+                'session' => Presented::session($fresh->fresh(['room', 'cashier', 'transactions'])),
+                'mode' => self::EXTEND_MODE_FREE,
+                'added_minutes' => $durationMinutes,
+            ];
+        }
+
+        if (! $cashier->isOwner() && ($durationMinutes < self::MIN_EXTEND_MINUTES || $durationMinutes % self::CASHIER_EXTEND_STEP_MINUTES !== 0)) {
+            throw ApiException::validation([
+                'duration_minutes' => ['Kasir hanya dapat menambah durasi kelipatan 30 menit (minimal 30 menit).'],
+            ]);
+        }
+
         $idempotencyKey = $this->normalizeIdempotencyKey($idempotencyKey);
 
         try {
@@ -191,10 +269,14 @@ class SessionService
                 $paidAt = now();
                 $amount = $this->prepaidAmount((int) $fresh->rate_per_hour, $durationMinutes);
                 $periodStart = $fresh->scheduled_end_at->copy();
+                $periodEnd = $periodStart->copy()->addMinutes($durationMinutes);
+
+                $currentPaid = (int) ($fresh->paid_duration_minutes > 0 ? $fresh->paid_duration_minutes : $fresh->duration_minutes);
 
                 $fresh->update([
                     'duration_minutes' => $fresh->duration_minutes + $durationMinutes,
-                    'scheduled_end_at' => $periodStart->copy()->addMinutes($durationMinutes),
+                    'paid_duration_minutes' => $currentPaid + $durationMinutes,
+                    'scheduled_end_at' => $periodEnd,
                     'total_amount' => (int) $fresh->total_amount + $amount,
                     'warning_sent_at' => null,
                 ]);
@@ -209,8 +291,20 @@ class SessionService
                     self::IDEMPOTENCY_ACTION_EXTEND,
                     $durationMinutes,
                     $periodStart,
-                    $fresh->scheduled_end_at,
+                    $periodEnd,
                 );
+
+                SessionExtension::create([
+                    'karaoke_session_id' => $fresh->id,
+                    'room_id' => $fresh->room_id,
+                    'transaction_id' => $transaction->id,
+                    'approved_by_user_id' => $cashier->id,
+                    'duration_minutes' => $durationMinutes,
+                    'amount' => $amount,
+                    'is_paid' => true,
+                    'period_start_at' => $periodStart,
+                    'period_end_at' => $periodEnd,
+                ]);
 
                 $this->audit->log('session.extended', [
                     'session_id' => $fresh->id,
@@ -219,6 +313,7 @@ class SessionService
                     'total_duration_minutes' => $fresh->duration_minutes,
                     'amount' => $amount,
                     'payment_method' => $transaction->payment_method,
+                    'mode' => self::EXTEND_MODE_PAID,
                 ], $cashier);
 
                 return ['session' => $fresh, 'transaction' => $transaction];
@@ -239,9 +334,150 @@ class SessionService
             return $this->paymentResponse($result['replay']);
         }
 
-        Realtime::roomState($result['session']->room, 'session.extended');
+        $room = $result['session']->room;
+
+        if ($room) {
+            Realtime::roomState($room, 'session.extended');
+            Realtime::siteMonitoring($room, 'session.extended');
+        }
 
         return $this->paymentResponse($result['transaction']);
+    }
+
+    /**
+     * Approve a pending tablet extension request. If payment_method is provided,
+     * records a prepaid transaction immediately; otherwise adds to the session's
+     * open bill to be settled at checkout.
+     *
+     * @return array{request:array,session:array,transaction?:array,receipt?:array}
+     */
+    public function approveExtensionRequest(User $actor, SessionExtensionRequest $extRequest, array $data = []): array
+    {
+        $result = DB::transaction(function () use ($actor, $extRequest, $data) {
+            $lockedReq = SessionExtensionRequest::query()->lockForUpdate()->find($extRequest->id);
+
+            if (! $lockedReq) {
+                throw ApiException::notFound('Permintaan tambah waktu tidak ditemukan.');
+            }
+
+            if ($lockedReq->status !== SessionExtensionRequest::STATUS_PENDING) {
+                throw ApiException::conflict(
+                    'Permintaan tambah waktu sudah diproses.',
+                    ['status' => ['Permintaan tambah waktu sudah diproses.']]
+                );
+            }
+
+            $this->license->assertCanExtend();
+
+            $fresh = KaraokeSession::query()->lockForUpdate()->find($lockedReq->karaoke_session_id);
+
+            if (! $fresh || ! $fresh->isActive()) {
+                throw ApiException::operationRejected([], 'Sesi sudah berakhir.');
+            }
+
+            $durationMinutes = (int) $lockedReq->duration_minutes;
+
+            if ($fresh->duration_minutes + $durationMinutes > self::MAX_TOTAL_MINUTES) {
+                throw ApiException::operationRejected(
+                    ['duration_minutes' => ['Total durasi sesi tidak boleh melebihi 720 menit.']],
+                    'Total durasi sesi tidak boleh melebihi 720 menit.'
+                );
+            }
+
+            $now = now();
+            $amount = $this->prepaidAmount((int) $fresh->rate_per_hour, $durationMinutes);
+            $periodStart = $fresh->scheduled_end_at->copy();
+            $periodEnd = $periodStart->copy()->addMinutes($durationMinutes);
+            $currentPaid = (int) ($fresh->paid_duration_minutes > 0 ? $fresh->paid_duration_minutes : $fresh->duration_minutes);
+
+            $fresh->update([
+                'duration_minutes' => $fresh->duration_minutes + $durationMinutes,
+                'paid_duration_minutes' => $currentPaid + $durationMinutes,
+                'scheduled_end_at' => $periodEnd,
+                'total_amount' => (int) $fresh->total_amount + $amount,
+                'warning_sent_at' => null,
+            ]);
+
+            $transaction = null;
+            $hasPayment = is_string($data['payment_method'] ?? null) && trim((string) $data['payment_method']) !== '';
+
+            if ($hasPayment) {
+                $transaction = $this->createTransaction(
+                    $fresh,
+                    $actor,
+                    $data,
+                    $amount,
+                    $now,
+                    null,
+                    self::IDEMPOTENCY_ACTION_EXTEND,
+                    $durationMinutes,
+                    $periodStart,
+                    $periodEnd,
+                );
+            }
+
+            SessionExtension::create([
+                'karaoke_session_id' => $fresh->id,
+                'room_id' => $fresh->room_id,
+                'extension_request_id' => $lockedReq->id,
+                'transaction_id' => $transaction?->id,
+                'approved_by_user_id' => $actor->id,
+                'duration_minutes' => $durationMinutes,
+                'amount' => $amount,
+                'is_paid' => $hasPayment,
+                'period_start_at' => $periodStart,
+                'period_end_at' => $periodEnd,
+            ]);
+
+            $lockedReq->update([
+                'status' => SessionExtensionRequest::STATUS_APPROVED,
+                'resolved_at' => $now,
+                'resolved_by_user_id' => $actor->id,
+            ]);
+
+            $this->audit->log('extension_request.approved', [
+                'extension_request_id' => $lockedReq->id,
+                'session_id' => $fresh->id,
+                'room_id' => $fresh->room_id,
+                'duration_minutes' => $durationMinutes,
+                'amount' => $amount,
+                'paid_upfront' => $hasPayment,
+            ], $actor);
+
+            $this->audit->log('session.extended', [
+                'session_id' => $fresh->id,
+                'room_id' => $fresh->room_id,
+                'duration_minutes' => $durationMinutes,
+                'total_duration_minutes' => $fresh->duration_minutes,
+                'amount' => $amount,
+                'payment_method' => $transaction?->payment_method,
+                'from_extension_request_id' => $lockedReq->id,
+            ], $actor);
+
+            return ['request' => $lockedReq, 'session' => $fresh, 'transaction' => $transaction];
+        });
+
+        $room = $result['session']->room;
+
+        if ($room) {
+            Realtime::roomState($room, 'session.extended');
+            Realtime::siteMonitoring($room, 'session.extended');
+        }
+
+        Realtime::extensionRequest($result['request'], 'updated');
+
+        $payload = [
+            'request' => Presented::extensionRequest($result['request']->fresh(['room', 'resolvedBy'])),
+            'session' => Presented::session($result['session']->fresh(['room', 'cashier', 'transactions'])),
+        ];
+
+        if ($result['transaction'] instanceof Transaction) {
+            $payment = $this->paymentResponse($result['transaction']);
+            $payload['transaction'] = $payment['transaction'];
+            $payload['receipt'] = $payment['receipt'];
+        }
+
+        return $payload;
     }
 
     /**
@@ -255,9 +491,10 @@ class SessionService
     {
         $idempotencyKey = $this->normalizeIdempotencyKey($idempotencyKey);
         $resolvedWaitressCalls = [];
+        $cancelledExtensionRequests = [];
 
         try {
-            $result = DB::transaction(function () use ($session, $cashier, $data, $idempotencyKey, &$resolvedWaitressCalls) {
+            $result = DB::transaction(function () use ($session, $cashier, $data, $idempotencyKey, &$resolvedWaitressCalls, &$cancelledExtensionRequests) {
                 $fresh = KaraokeSession::query()->lockForUpdate()->find($session->id);
 
                 if ($idempotencyKey !== null) {
@@ -274,9 +511,10 @@ class SessionService
 
                 $now = now();
                 $prepaid = $fresh->isPrepaid();
+                $unpaidOpenBill = $fresh->unpaidOpenBillAmount();
                 $transaction = null;
 
-                if ($prepaid) {
+                if ($prepaid && $unpaidOpenBill === 0) {
                     if ($this->hasPrepaidEndPaymentFields($data)) {
                         $message = 'Sesi ini sudah dibayar di muka; akhiri tanpa pembayaran.';
 
@@ -287,6 +525,38 @@ class SessionService
                         'status' => KaraokeSession::STATUS_ENDED,
                         'actual_end_at' => $now,
                     ]);
+                } elseif ($prepaid && $unpaidOpenBill > 0) {
+                    $method = $data['payment_method'] ?? null;
+
+                    if (! is_string($method) || $method === '') {
+                        throw ApiException::validation([
+                            'payment_method' => ['Sesi memiliki tagihan tambahan yang belum dibayar. Pilih metode pembayaran.'],
+                        ]);
+                    }
+
+                    $amount = $unpaidOpenBill;
+
+                    $fresh->update([
+                        'status' => KaraokeSession::STATUS_ENDED,
+                        'actual_end_at' => $now,
+                    ]);
+
+                    $txData = $data;
+                    if (! isset($txData['note']) || trim((string) $txData['note']) === '') {
+                        $txData['note'] = 'Pelunasan tagihan F&B / open bill';
+                    }
+
+                    $transaction = $this->createTransaction(
+                        $fresh,
+                        $cashier,
+                        $txData,
+                        $amount,
+                        $now,
+                        $idempotencyKey,
+                        self::IDEMPOTENCY_ACTION_END,
+                    );
+
+                    $this->settleOpenBill($fresh, $transaction);
                 } else {
                     $method = $data['payment_method'] ?? null;
 
@@ -311,6 +581,10 @@ class SessionService
                         $idempotencyKey,
                         self::IDEMPOTENCY_ACTION_END,
                     );
+
+                    if ($unpaidOpenBill > 0) {
+                        $this->settleOpenBill($fresh, $transaction);
+                    }
                 }
 
                 $room = Room::query()->find($fresh->room_id);
@@ -339,6 +613,7 @@ class SessionService
                 ], $cashier);
 
                 $resolvedWaitressCalls = $this->resolvePendingWaitressCalls($fresh, $now);
+                $cancelledExtensionRequests = $this->cancelPendingExtensionRequests($fresh, $now);
 
                 return ['session' => $fresh, 'transaction' => $transaction];
             });
@@ -367,6 +642,10 @@ class SessionService
 
         foreach ($resolvedWaitressCalls as $waitressCall) {
             Realtime::waitressCall($waitressCall, 'resolved');
+        }
+
+        foreach ($cancelledExtensionRequests as $extReq) {
+            Realtime::extensionRequest($extReq, 'updated');
         }
 
         if ($result['transaction'] instanceof Transaction) {
@@ -406,21 +685,27 @@ class SessionService
                     throw ApiException::operationRejected([], 'Sesi masih aktif. Akhiri sesi terlebih dahulu.');
                 }
 
-                if ($fresh->isPrepaid()) {
+                $unpaidOpenBill = $fresh->unpaidOpenBillAmount();
+
+                if ($fresh->isPrepaid() && $unpaidOpenBill === 0) {
                     throw ApiException::operationRejected([], 'Sesi prepaid sudah dibayar di muka. Tidak ada tagihan tambahan.');
                 }
 
-                if ($fresh->transaction()->exists()) {
+                if (! $fresh->isPrepaid() && $fresh->transaction()->exists() && $unpaidOpenBill === 0) {
                     throw ApiException::operationRejected([], 'Sesi ini sudah memiliki transaksi.');
                 }
 
                 $now = now();
 
-                $amount = isset($data['amount']) && $data['amount'] !== null
-                    ? (int) $data['amount']
-                    : (int) $fresh->total_amount;
+                if ($fresh->isPrepaid() && $unpaidOpenBill > 0) {
+                    $amount = $unpaidOpenBill;
+                } else {
+                    $amount = isset($data['amount']) && $data['amount'] !== null
+                        ? (int) $data['amount']
+                        : (int) $fresh->total_amount + $unpaidOpenBill;
 
-                $fresh->update(['total_amount' => $amount]);
+                    $fresh->update(['total_amount' => $amount]);
+                }
 
                 $transaction = $this->createTransaction(
                     $fresh,
@@ -431,6 +716,10 @@ class SessionService
                     $idempotencyKey,
                     self::IDEMPOTENCY_ACTION_PAYMENT,
                 );
+
+                if ($unpaidOpenBill > 0) {
+                    $this->settleOpenBill($fresh, $transaction);
+                }
 
                 return ['transaction' => $transaction];
             });
@@ -509,8 +798,9 @@ class SessionService
         $ended = false;
         $room = null;
         $resolvedWaitressCalls = [];
+        $cancelledExtensionRequests = [];
 
-        DB::transaction(function () use ($session, &$ended, &$room, &$resolvedWaitressCalls) {
+        DB::transaction(function () use ($session, &$ended, &$room, &$resolvedWaitressCalls, &$cancelledExtensionRequests) {
             $fresh = KaraokeSession::query()->lockForUpdate()->find($session->id);
 
             if (! $fresh || ! $fresh->isActive() || $fresh->scheduled_end_at->gte(now())) {
@@ -558,6 +848,7 @@ class SessionService
             ]);
 
             $resolvedWaitressCalls = $this->resolvePendingWaitressCalls($fresh, $endedAt);
+            $cancelledExtensionRequests = $this->cancelPendingExtensionRequests($fresh, $endedAt);
 
             $ended = true;
         });
@@ -573,6 +864,10 @@ class SessionService
 
         foreach ($resolvedWaitressCalls as $waitressCall) {
             Realtime::waitressCall($waitressCall, 'resolved');
+        }
+
+        foreach ($cancelledExtensionRequests as $extReq) {
+            Realtime::extensionRequest($extReq, 'updated');
         }
 
         return true;
@@ -609,6 +904,48 @@ class SessionService
         }
 
         return $calls->all();
+    }
+
+    /**
+     * Cancel pending extension requests for the room inside the session-end
+     * transaction; callers broadcast them after commit.
+     *
+     * @return list<SessionExtensionRequest>
+     */
+    private function cancelPendingExtensionRequests(KaraokeSession $session, \DateTimeInterface $resolvedAt): array
+    {
+        $requests = SessionExtensionRequest::query()
+            ->where('room_id', $session->room_id)
+            ->where('status', SessionExtensionRequest::STATUS_PENDING)
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($requests as $req) {
+            $req->update([
+                'status' => SessionExtensionRequest::STATUS_CANCELLED,
+                'resolved_at' => $resolvedAt,
+                'rejection_reason' => 'Sesi telah berakhir.',
+            ]);
+        }
+
+        return $requests->all();
+    }
+
+    private function settleOpenBill(KaraokeSession $session, Transaction $transaction): void
+    {
+        FnbOrder::query()
+            ->where('karaoke_session_id', $session->id)
+            ->where('status', '!=', FnbOrder::STATUS_REJECTED)
+            ->where('is_settled', false)
+            ->update(['is_settled' => true]);
+
+        SessionExtension::query()
+            ->where('karaoke_session_id', $session->id)
+            ->where('is_paid', false)
+            ->update([
+                'is_paid' => true,
+                'transaction_id' => $transaction->id,
+            ]);
     }
 
     /**
