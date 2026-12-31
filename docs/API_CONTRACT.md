@@ -1172,6 +1172,19 @@ license until contact resumes, subject to the existing offline-grace policy.
 
 ## Changelog
 
+### v1.8.0 — 2026-12-30
+
+- **Added (additive) — Cashier Shifts & Cash Drawer Reconciliation (Local Server):**
+  - `cashier_shifts` table with partial unique index on `user_id WHERE status = 'open'` so multiple cashiers can hold concurrent open shifts while any single cashier can hold at most one open shift at a time.
+  - `transactions.cashier_shift_id` (nullable UUID FK -> `cashier_shifts.id`, indexed) automatically populated when a `cashier` with an active open shift creates a transaction (null for `owner` or legacy rows).
+  - `POST /api/local/login`: `owner` continues to log in anytime. `cashier` must have an open shift; otherwise login returns HTTP `403` with error code `shift_not_open` and message `"Shift Anda belum dibuka oleh Owner. Hubungi Owner untuk membuka shift."`.
+  - Owner-only shift endpoints (`auth:sanctum`, `role:owner`; `cashier` receives `403 forbidden`):
+    - `GET /api/local/shifts?status=open|closed|all` returns flat array of `CashierShiftSummary` objects (ordered open first, then newest `opened_at` desc).
+    - `GET /api/local/shifts/{shift}` returns detailed `CashierShiftSummary` with `cash_drawer` (`opening_cash`, `cash_sales_total`, `expected_cash`, `actual_cash`, `cash_difference`, `has_discrepancy`), `non_cash` (`qris_static`, `transfer`, `edc`, `total`), `transaction_count`, `opening_note`, `closing_note`, `cashier`, `opened_by`, `closed_by`, `opened_at`, `closed_at`, and `status`.
+    - `POST /api/local/shifts` opens a shift for an active `cashier` (`user_id`, optional/nullable `label` defaulting to cashier name when omitted, `opening_cash` integer >= 0, optional `opening_note`). Returns `201` with `CashierShiftSummary`. Rejects duplicate open shift for the same cashier with `409 operation_rejected`, and non-cashier or inactive user with `422 validation_error` / `409 operation_rejected`. Writes audit log `shift.opened`.
+    - `POST /api/local/shifts/{shift}/close` closes an open shift (`actual_cash` integer >= 0, `closing_note` required when `actual_cash !== expected_cash`). Allowed even while room sessions remain active. Computes `expected_cash`, `actual_cash`, `cash_difference`, `has_discrepancy`, sets `status = "closed"`, `closed_by_user_id`, `closed_at`, revokes all Sanctum tokens of the cashier (`$user->tokens()->delete()`), writes audit log `shift.closed`, and returns `200` with `CashierShiftSummary`. Closing an already closed shift returns `409 operation_rejected`.
+  - Audit actions: `shift.opened`, `shift.closed`.
+
 ### v1.7.0 — 2026-12-30
 
 - **Simplified — F&B Fixed Categories (`food` | `drink`) (Local Server):**

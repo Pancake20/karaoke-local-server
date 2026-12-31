@@ -8,6 +8,7 @@ describe('local RBAC permissions', () => {
     expect(can('owner', 'users.manage')).toBe(true);
     expect(can('owner', 'branding.manage')).toBe(true);
     expect(can('owner', 'reports.view')).toBe(true);
+    expect(can('owner', 'shifts.manage')).toBe(true);
   });
 
   it('limits cashier to operational permissions', () => {
@@ -15,6 +16,7 @@ describe('local RBAC permissions', () => {
     expect(can('cashier', 'sessions.operate')).toBe(true);
     expect(can('cashier', 'rooms.view')).toBe(true);
     expect(can('cashier', 'transactions.view')).toBe(true);
+    expect(can('cashier', 'shifts.manage')).toBe(false);
     expect(can('cashier', 'rooms.manage')).toBe(false);
     expect(can('cashier', 'users.manage')).toBe(false);
     expect(can('cashier', 'branding.manage')).toBe(false);

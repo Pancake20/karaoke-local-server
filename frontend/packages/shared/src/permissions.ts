@@ -12,6 +12,7 @@ export type LocalPermission =
   | 'fnb.operate'
   | 'fnb.manage'
   | 'transactions.view'
+  | 'shifts.manage'
   | 'reports.view'
   | 'users.manage'
   | 'branding.manage'
@@ -35,6 +36,7 @@ const OWNER_PERMISSIONS: readonly LocalPermission[] = [
   'roomTypes.manage',
   'devices.manage',
   'fnb.manage',
+  'shifts.manage',
   'reports.view',
   'users.manage',
   'branding.manage',

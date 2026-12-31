@@ -311,6 +311,15 @@ export function BillIcon({ className }: IconProps) {
   );
 }
 
+export function ClockIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </NavIcon>
+  );
+}
+
 export function ClockPlusIcon({ className }: IconProps) {
   return (
     <NavIcon className={className}>
@@ -362,6 +371,16 @@ export function MoonIcon({ className }: IconProps) {
   return (
     <NavIcon className={className}>
       <path d="M20 14.5A7.5 7.5 0 0 1 9.5 4a7.5 7.5 0 1 0 10.5 10.5z" />
+    </NavIcon>
+  );
+}
+
+export function WalletIcon({ className }: IconProps) {
+  return (
+    <NavIcon className={className}>
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M3 10h18" />
+      <path d="M16 14.5h2" />
     </NavIcon>
   );
 }

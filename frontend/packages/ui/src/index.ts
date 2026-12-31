@@ -9,6 +9,7 @@ export {
   BellIcon,
   BillIcon,
   BrandingIcon,
+  ClockIcon,
   ClockPlusIcon,
   DashboardIcon,
   DevicesIcon,
@@ -38,6 +39,7 @@ export {
   VolumeIcon,
   VolumeMuteIcon,
   WaitressIcon,
+  WalletIcon,
 } from './KaraokeIcons';
 export * from './Button';
 export * from './Card';

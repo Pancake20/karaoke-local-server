@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Local\AuditLogController;
 use App\Http\Controllers\Api\Local\AuthController;
 use App\Http\Controllers\Api\Local\BrandingController;
+use App\Http\Controllers\Api\Local\CashierShiftController;
 use App\Http\Controllers\Api\Local\DashboardController;
 use App\Http\Controllers\Api\Local\DeviceController;
 use App\Http\Controllers\Api\Local\ExtensionRequestController;
@@ -114,6 +115,11 @@ Route::prefix('local')->group(function () {
         Route::middleware('role:owner')->group(function () {
             Route::get('reports', [ReportController::class, 'index']);
             Route::get('audit-logs', [AuditLogController::class, 'index']);
+
+            Route::get('shifts', [CashierShiftController::class, 'index']);
+            Route::post('shifts', [CashierShiftController::class, 'store']);
+            Route::get('shifts/{shift}', [CashierShiftController::class, 'show']);
+            Route::post('shifts/{shift}/close', [CashierShiftController::class, 'close']);
 
             Route::post('fnb/items', [FnbMenuController::class, 'storeItem']);
             Route::match(['put', 'patch'], 'fnb/items/{fnbItem}', [FnbMenuController::class, 'updateItem']);

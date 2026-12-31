@@ -1063,11 +1063,13 @@ class SessionService
         }
 
         $paidAt = Carbon::instance($paidAt);
+        $cashierShiftId = $cashier->isCashier() ? $cashier->activeShift()?->id : null;
 
         $transaction = Transaction::create([
             'session_id' => $session->id,
             'room_id' => $session->room_id,
             'cashier_id' => $cashier->id,
+            'cashier_shift_id' => $cashierShiftId,
             'amount' => $amount,
             'payment_method' => $method,
             'receipt_number' => $this->nextReceiptNumber($paidAt),

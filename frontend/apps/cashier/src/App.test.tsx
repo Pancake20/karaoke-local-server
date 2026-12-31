@@ -85,4 +85,18 @@ describe('cashier navigation and routes', () => {
     );
     expect(screen.getByText('Akses ditolak')).toBeTruthy();
   });
+
+  it('shows Shift Kasir nav only for owner and denies /shifts for cashier', () => {
+    const ownerNav = buildNav(ownerUser);
+    const cashierNav = buildNav(cashierUser);
+    expect(ownerNav.some((item) => item.href === '/shifts')).toBe(true);
+    expect(cashierNav.some((item) => item.href === '/shifts')).toBe(false);
+
+    render(
+      <ToastProvider>
+        <RouteContent path="/shifts" user={cashierUser} onNavigate={vi.fn()} />
+      </ToastProvider>,
+    );
+    expect(screen.getByText('Akses ditolak')).toBeTruthy();
+  });
 });

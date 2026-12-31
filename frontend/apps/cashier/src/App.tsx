@@ -20,6 +20,7 @@ import {
   ToastProvider,
   TransactionsIcon,
   UsersIcon,
+  WalletIcon,
   useRouter,
 } from '@karaoke/ui';
 import type { NavItem } from '@karaoke/ui';
@@ -37,6 +38,7 @@ import { ReportsPage } from './pages/ReportsPage';
 import { UsersPage } from './pages/UsersPage';
 import { BrandingPage } from './pages/BrandingPage';
 import { FnbMenuPage } from './pages/FnbMenuPage';
+import { ShiftsPage } from './pages/ShiftsPage';
 
 export function App() {
   return (
@@ -148,6 +150,7 @@ export function buildNav(user: LocalUser): NavItem[] {
     { href: '/transactions', label: 'Transaksi', icon: <TransactionsIcon /> },
   );
   if (can(user.role, 'fnb.manage')) nav.push({ href: '/fnb', label: 'Menu F&B', icon: <FnbIcon /> });
+  if (can(user.role, 'shifts.manage')) nav.push({ href: '/shifts', label: 'Shift Kasir', icon: <WalletIcon /> });
   if (can(user.role, 'reports.view')) nav.push({ href: '/reports', label: 'Laporan', icon: <ReportsIcon /> });
   if (can(user.role, 'users.manage')) nav.push({ href: '/users', label: 'Pengguna', icon: <UsersIcon /> });
   if (can(user.role, 'branding.manage')) {
@@ -169,7 +172,7 @@ function CashierShell({ user, onLogout }: { user: LocalUser; onLogout: () => voi
       basePath={APP_BASE_PATHS.cashier}
       user={{ name: user.name, roleLabel: labelFor(LOCAL_ROLE_LABELS, user.role) }}
       onLogout={onLogout}
-      footer={<div className="kk-muted" style={{ fontSize: '0.75rem', marginTop: '0.75rem' }}>API Contract v1.6.0</div>}
+      footer={<div className="kk-muted" style={{ fontSize: '0.75rem', marginTop: '0.75rem' }}>API Contract v1.8.0</div>}
     >
       <CashierNotificationCenter role={user.role} />
       <WaitressCallNotifier role={user.role} />
@@ -209,6 +212,7 @@ export function RouteContent({
   if (clean === '/devices') return <DevicesPage role={user.role} />;
   if (clean === '/transactions') return <TransactionsPage />;
   if (clean === '/fnb') return <FnbMenuPage role={user.role} onNavigate={onNavigate} />;
+  if (clean === '/shifts') return <ShiftsPage role={user.role} onNavigate={onNavigate} />;
   if (clean === '/reports') {
     if (!can(user.role, 'reports.view')) return denied('Hanya owner yang dapat melihat laporan.');
     return <ReportsPage />;

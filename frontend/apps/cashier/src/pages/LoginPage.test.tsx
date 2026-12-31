@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ApiError } from '@karaoke/api-client';
 import { APP_NAME } from '@karaoke/shared';
 import type { Branding } from '@karaoke/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -84,5 +85,25 @@ describe('cashier LoginPage', () => {
     expect(wordmark?.getAttribute('alt')).toBe(APP_NAME);
     expect(container.querySelector('.kk-auth-logo')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows a clear alert when cashier login is rejected because no shift is open', async () => {
+    vi.mocked(api.login).mockRejectedValue(
+      new ApiError({
+        message: 'Shift Anda belum dibuka oleh Owner. Hubungi Owner untuk membuka shift.',
+        status: 403,
+        code: 'shift_not_open',
+      }),
+    );
+
+    render(<LoginPage onLoggedIn={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'kasir@example.test' } });
+    fireEvent.change(screen.getByLabelText(/Kata sandi/i), { target: { value: 'password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+
+    expect(await screen.findByText('Shift belum dibuka')).toBeTruthy();
+    expect(
+      screen.getByText('Shift Anda belum dibuka oleh Owner. Hubungi Owner untuk membuka shift.'),
+    ).toBeTruthy();
   });
 });

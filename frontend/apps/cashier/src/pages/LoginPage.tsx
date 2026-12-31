@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { LocalSession } from '@karaoke/api-client';
-import { errorMessage } from '@karaoke/api-client';
+import { ApiError, errorMessage } from '@karaoke/api-client';
 import { APP_NAME, validateLogin } from '@karaoke/shared';
 import type { FormErrors } from '@karaoke/shared';
 import type { AuthLogo } from '@karaoke/ui';
@@ -27,6 +27,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
+  const [serverErrorTitle, setServerErrorTitle] = useState<string>('Gagal masuk');
   const [submitting, setSubmitting] = useState(false);
   const [logo, setLogo] = useState<AuthLogo | null>(null);
 
@@ -51,6 +52,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setServerError(null);
+    setServerErrorTitle('Gagal masuk');
     const validation = validateLogin({ email, password });
     setErrors(validation);
     if (Object.keys(validation).length > 0) return;
@@ -59,6 +61,9 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
       const response = await api.login(email.trim(), password);
       onLoggedIn({ token: response.token, user: response.user });
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'shift_not_open') {
+        setServerErrorTitle('Shift belum dibuka');
+      }
       setServerError(errorMessage(error));
     } finally {
       setSubmitting(false);
@@ -82,7 +87,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
       <p className="kk-auth-sub">Gunakan akun owner atau kasir yang terdaftar di server lokal site ini.</p>
       <form onSubmit={handleSubmit} noValidate>
         {serverError ? (
-          <Alert tone="danger" title="Gagal masuk">
+          <Alert tone="danger" title={serverErrorTitle}>
             {serverError}
           </Alert>
         ) : null}

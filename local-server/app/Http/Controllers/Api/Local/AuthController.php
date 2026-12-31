@@ -31,6 +31,10 @@ class AuthController extends Controller
             throw ApiException::accountDisabled();
         }
 
+        if ($user->isCashier() && ! $user->activeShift()) {
+            throw ApiException::shiftNotOpen();
+        }
+
         $token = $user->createToken('local-portal')->plainTextToken;
 
         $this->audit->log('auth.login', ['email' => $user->email], $user);

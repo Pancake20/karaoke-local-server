@@ -834,3 +834,60 @@ export interface RoomStateEventPayload {
   event: string;
   data: unknown;
 }
+
+/* ----------------------------- Cashier Shifts ----------------------------- */
+
+export type CashierShiftStatus = 'open' | 'closed';
+
+export interface CashierShiftUserBrief {
+  id: Uuid;
+  name: string;
+  email: string;
+  role: LocalRole;
+}
+
+export interface CashierShiftCashDrawer {
+  opening_cash: number;
+  cash_sales_total: number;
+  expected_cash: number;
+  actual_cash: number | null;
+  cash_difference: number | null;
+  has_discrepancy: boolean;
+}
+
+export interface CashierShiftNonCash {
+  qris_static: number;
+  transfer: number;
+  edc: number;
+  total: number;
+}
+
+export interface CashierShiftSummary {
+  id: Uuid;
+  user_id: Uuid;
+  label: string;
+  status: CashierShiftStatus;
+  opening_note: string | null;
+  closing_note: string | null;
+  opened_at: IsoDateString;
+  closed_at: IsoDateString | null;
+  cashier: CashierShiftUserBrief | null;
+  opened_by: CashierShiftUserBrief | null;
+  closed_by: CashierShiftUserBrief | null;
+  cash_drawer: CashierShiftCashDrawer;
+  non_cash: CashierShiftNonCash;
+  transaction_count: number;
+  total_sales: number;
+}
+
+export interface OpenCashierShiftInput {
+  user_id: Uuid;
+  label?: string;
+  opening_cash: number;
+  opening_note?: string;
+}
+
+export interface CloseCashierShiftInput {
+  actual_cash: number;
+  closing_note?: string;
+}

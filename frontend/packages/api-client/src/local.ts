@@ -4,6 +4,9 @@ import type {
   ApproveExtensionRequestResponse,
   Branding,
   BrandingInput,
+  CashierShiftStatus,
+  CashierShiftSummary,
+  CloseCashierShiftInput,
   Dashboard,
   DashboardPeriodPreset,
   DeviceRow,
@@ -22,6 +25,7 @@ import type {
   LocalUserInput,
   LoginResponse,
   NotificationsSummaryResponse,
+  OpenCashierShiftInput,
   PairDeviceInput,
   PairDeviceResponse,
   PairingCodeResponse,
@@ -464,6 +468,27 @@ export class LocalClient {
   getReport(params: { from: string; to: string; group_by: ReportGroupBy }): Promise<ReportResponse> {
     return this.request<ReportResponse>('/reports', {
       query: { from: params.from, to: params.to, group_by: params.group_by },
+    });
+  }
+
+  /* ----------------------------- Shifts --------------------------------- */
+
+  listShifts(status?: CashierShiftStatus | 'all'): Promise<CashierShiftSummary[]> {
+    return this.request<CashierShiftSummary[]>('/shifts', { query: { status } });
+  }
+
+  getShift(id: string): Promise<CashierShiftSummary> {
+    return this.request<CashierShiftSummary>(`/shifts/${encodeURIComponent(id)}`);
+  }
+
+  openShift(input: OpenCashierShiftInput): Promise<CashierShiftSummary> {
+    return this.request<CashierShiftSummary>('/shifts', { method: 'POST', body: input });
+  }
+
+  closeShift(id: string, input: CloseCashierShiftInput): Promise<CashierShiftSummary> {
+    return this.request<CashierShiftSummary>(`/shifts/${encodeURIComponent(id)}/close`, {
+      method: 'POST',
+      body: input,
     });
   }
 

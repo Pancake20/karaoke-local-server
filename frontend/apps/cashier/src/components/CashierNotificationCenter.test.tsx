@@ -158,10 +158,20 @@ describe('CashierNotificationCenter', () => {
     expect(await screen.findByTestId('notif-badge')).toBeTruthy();
     expect(screen.getByTestId('notif-badge').textContent).toBe('2');
 
+    // Verify topbar controls are icon-only (no visible text labels)
+    expect(screen.queryByText('Suara Aktif')).toBeNull();
+    expect(screen.queryByText('Suara Bisu')).toBeNull();
+    expect(screen.queryByText(/Pengingat:/)).toBeNull();
+    expect(screen.queryByText('Notifikasi')).toBeNull();
+
     // Toggle sound active <-> muted
     const soundBtn = screen.getByRole('button', { name: 'Suara Aktif' });
+    expect(soundBtn.getAttribute('aria-pressed')).toBe('true');
+    const reminderBtn = screen.getByRole('button', { name: /Pengingat:/ });
+    expect(reminderBtn.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(soundBtn);
     expect(screen.getByRole('button', { name: 'Suara Bisu' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pengingat: Mati' })).toBeTruthy();
     expect(window.localStorage.getItem('kk.cashier.sound.enabled')).toBe('0');
 
     // Open notification dropdown from banner CTA

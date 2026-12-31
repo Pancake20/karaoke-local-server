@@ -226,3 +226,29 @@
 
 ### Verifikasi & Batasan Lingkup
 - [ ] Given perubahan selesai, Then commit pertama memperbarui `DESIGN.md`, `docs/karaoke-saas/PRD.md`, dan `docs/karaoke-saas/ACCEPTANCE_CRITERIA.md` sebelum kode; tidak ada perubahan di `local-server/`, `cloud/`, `electron/`, maupun `frontend/apps/landing/`; `npx modern-web-guidance legacy-scan frontend/packages/ui/src frontend/apps/cashier/src frontend/apps/tablet/src frontend/apps/superadmin/src` menghasilkan 0 findings; serta `npm test`, `npm run typecheck`, `npm run lint`, dan `npm run build` di `frontend/` semuanya lulus.
+
+## 15. Shift Kasir & Laci Tunai (Open Schedule / Cash Drawer & Closing) (2026-12-30)
+
+### Pembukaan Shift & Batasan Konkurensi
+- [ ] Given pengguna berperan `owner`, When memanggil `POST /api/local/shifts` dengan `user_id` ber-role `cashier`, `opening_cash` (integer >= 0), `label` opsional (diisi otomatis dengan nama kasir jika tidak dikirim), dan `opening_note` opsional, Then shift baru dibuat dengan `status = "open"`, `opened_by_user_id`, `opened_at`, dan dicatat ke `local_audit_logs` sebagai `shift.opened`.
+- [ ] Given pengguna berperan `cashier`, When memanggil `GET/POST /api/local/shifts*`, Then backend menolak dengan HTTP `403 forbidden`.
+- [ ] Given dua kasir berbeda, When Owner membuka shift untuk keduanya secara bersamaan, Then keduanya dapat berstatus `open` paralel; Given satu kasir sudah memiliki shift berstatus `open`, When Owner mencoba membuka shift kedua untuk kasir yang sama, Then server menolak dengan HTTP `409 operation_rejected` (ditegakkan partial unique index di PostgreSQL dan validasi transaksi DB).
+- [ ] Given target `user_id` bukan akun ber-role `cashier` atau tidak aktif, When Owner mencoba membuka shift, Then server menolak dengan HTTP `422 validation_error` atau `operation_rejected`.
+
+### Gerbang Login Kasir, Pencabutan Token, & Atribusi Transaksi
+- [ ] Given akun `owner`, When memanggil `POST /api/local/login`, Then login selalu berhasil tanpa tergantung ada atau tidaknya shift aktif.
+- [ ] Given akun `cashier` tanpa shift berstatus `open`, When memanggil `POST /api/local/login`, Then server menolak dengan HTTP `403`, kode error `shift_not_open`, dan pesan `"Shift Anda belum dibuka oleh Owner. Hubungi Owner untuk membuka shift."`.
+- [ ] Given akun `cashier` memiliki shift berstatus `open`, When login berhasil dan membuat transaksi pembayaran (buka sesi, perpanjang sesi, setuju request tambah waktu berbayar, atau akhiri sesi dengan open bill), Then kolom `transactions.cashier_shift_id` otomatis terisi dengan ID shift aktif milik kasir tersebut (nullable untuk Owner dan data lama).
+- [ ] Given shift milik kasir ditutup oleh Owner, Then seluruh token Sanctum milik kasir tersebut langsung dicabut (`tokens()->delete()`) sehingga panggilan API berikutnya memakai token lama mengembalikan HTTP `401`.
+
+### Closing Shift & Konfirmasi Uang Fisik
+- [ ] Given shift berstatus `open` maupun `closed`, When Owner memanggil `GET /api/local/shifts/{shift}`, Then respons memuat ringkasan Tunai (`opening_cash`, `cash_sales_total`, `expected_cash = opening_cash + cash_sales_total`), rincian Non-Tunai terpisah (`qris_static`, `transfer`, `edc`, `non_cash_total`), `transaction_count`, serta field hasil closing (`actual_cash`, `cash_difference`, `has_discrepancy`, `closing_note`, `closed_at`, `closed_by`).
+- [ ] Given `actual_cash !== expected_cash` dan `closing_note` kosong, When Owner memanggil `POST /api/local/shifts/{shift}/close`, Then server menolak dengan HTTP `422 validation_error`.
+- [ ] Given `actual_cash !== expected_cash` dan `closing_note` terisi, When Owner memanggil `POST /api/local/shifts/{shift}/close`, Then closing tetap sah (`status = "closed"`, `has_discrepancy = true`), mencatat `cash_difference = actual_cash - expected_cash`, `closed_by_user_id`, `closed_at`, menulis `shift.closed` ke `local_audit_logs`, dan mencabut seluruh token kasir.
+- [ ] Given masih ada sesi room yang sedang berjalan, When Owner menutup shift kasir, Then closing tetap diizinkan tanpa mengganggu sesi aktif.
+
+### Antarmuka Kasir/Owner (`/shifts`) & Verifikasi
+- [ ] Given `owner` membuka portal Kasir, Then menu **Shift Kasir** (`/shifts`) tampil di sidebar (berdasarkan `can(role, 'shifts.manage')`) dengan form/modal **Buka Shift**, daftar **Shift Aktif** beserta ringkasan real-time dan tombol **Closing / Tutup Shift**, modal **Closing Shift** dengan rincian Tunai vs Non-Tunai, kalkulasi selisih otomatis (peringatan bila selisih, sukses bila cocok), validasi wajib catatan bila selisih, konfirmasi SweetAlert2 (`confirmAction`), serta riwayat **Shift Selesai** lengkap dengan status Cocok / Selisih.
+- [ ] Given `cashier` membuka portal Kasir, Then menu **Shift Kasir** tidak tampil dan navigasi langsung ke `/shifts` menampilkan pesan akses ditolak.
+- [ ] Given login kasir ditolak dengan `shift_not_open`, Then halaman Login Kasir menampilkan pesan error yang jelas dari server.
+- [ ] Given verifikasi selesai, Then `cloud/`, `electron/`, `frontend/apps/superadmin/`, `frontend/apps/landing/`, dan `frontend/apps/tablet/` tidak diubah; `npx modern-web-guidance legacy-scan frontend/apps/cashier/src` menghasilkan 0 findings; PHPUnit lulus di SQLite `:memory:` dan PostgreSQL 16 (termasuk uji migrasi fresh + upgrade); serta `npm test`, `npm run typecheck`, `npm run lint`, dan `npm run build` di `frontend/` semuanya lulus.

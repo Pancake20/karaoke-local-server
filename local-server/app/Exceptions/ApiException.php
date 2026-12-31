@@ -71,6 +71,15 @@ class ApiException extends RuntimeException
         return new self('account_disabled', 'Akun dinonaktifkan.', 403);
     }
 
+    public static function shiftNotOpen(): self
+    {
+        return new self(
+            'shift_not_open',
+            'Shift Anda belum dibuka oleh Owner. Hubungi Owner untuk membuka shift.',
+            403
+        );
+    }
+
     public static function lastOwner(): self
     {
         return new self('last_owner', 'Tidak dapat menghapus atau menonaktifkan owner aktif terakhir.', 422);

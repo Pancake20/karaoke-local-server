@@ -28,6 +28,7 @@ class Transaction extends BaseModel
         'session_id',
         'room_id',
         'cashier_id',
+        'cashier_shift_id',
         'amount',
         'payment_method',
         'receipt_number',
@@ -75,5 +76,10 @@ class Transaction extends BaseModel
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_id');
+    }
+
+    public function cashierShift(): BelongsTo
+    {
+        return $this->belongsTo(CashierShift::class, 'cashier_shift_id');
     }
 }

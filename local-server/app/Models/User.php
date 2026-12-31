@@ -62,4 +62,17 @@ class User extends Authenticatable
     {
         return $this->hasMany(Transaction::class, 'cashier_id');
     }
+
+    public function shifts(): HasMany
+    {
+        return $this->hasMany(CashierShift::class, 'user_id');
+    }
+
+    public function activeShift(): ?CashierShift
+    {
+        return $this->shifts()
+            ->where('status', CashierShift::STATUS_OPEN)
+            ->orderByDesc('opened_at')
+            ->first();
+    }
 }

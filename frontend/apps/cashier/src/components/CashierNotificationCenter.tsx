@@ -12,6 +12,7 @@ import {
   Badge,
   BellIcon,
   Button,
+  ClockIcon,
   VolumeIcon,
   VolumeMuteIcon,
   alertError,
@@ -385,31 +386,33 @@ export function CashierNotificationCenter({ role }: { role: LocalRole }) {
         <Button
           size="sm"
           variant={soundEnabled ? 'secondary' : 'ghost'}
+          className="kk-cashier-topbar-icon-btn"
           onClick={toggleSound}
           aria-pressed={soundEnabled}
           aria-label={soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
           title={soundEnabled ? 'Suara notifikasi aktif. Klik untuk membisukan.' : 'Suara notifikasi bisu. Klik untuk mengaktifkan.'}
         >
           {soundEnabled ? <VolumeIcon /> : <VolumeMuteIcon />}
-          <span>{soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}</span>
         </Button>
 
         <Button
           size="sm"
           variant={reminderEnabled ? 'secondary' : 'ghost'}
+          className="kk-cashier-topbar-icon-btn"
           onClick={toggleReminder}
           aria-pressed={reminderEnabled}
           disabled={!soundEnabled}
+          aria-label={reminderEnabled && soundEnabled ? 'Pengingat: Aktif' : 'Pengingat: Mati'}
           title="Putar pengingat bunyi berkala setiap 30 detik selama ada pesanan atau request menunggu."
         >
-          Pengingat: {reminderEnabled && soundEnabled ? 'Aktif' : 'Mati'}
+          <ClockIcon />
         </Button>
 
         <div className="kk-notif-dropdown-wrap" ref={dropdownWrapRef}>
           <Button
             size="sm"
             variant={pendingCount > 0 ? 'primary' : 'secondary'}
-            className="kk-notif-toggle"
+            className="kk-notif-toggle kk-cashier-topbar-icon-btn"
             onClick={() => {
               unlockNotificationSound();
               setPanelOpen((open) => !open);
@@ -418,9 +421,9 @@ export function CashierNotificationCenter({ role }: { role: LocalRole }) {
             aria-expanded={panelOpen}
             aria-controls="kk-notif-dropdown-panel"
             aria-label={`Pusat Notifikasi (${activeCount} aktif)`}
+            title={`Pusat Notifikasi (${activeCount} aktif)`}
           >
             <BellIcon />
-            <span>Notifikasi</span>
             {activeCount > 0 ? (
               <span className="kk-notif-red-badge" data-testid="notif-badge">
                 {activeCount}
