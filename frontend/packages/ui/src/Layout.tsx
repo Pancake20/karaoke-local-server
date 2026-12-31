@@ -183,6 +183,7 @@ export function AppShell({
             </div>
             {onLogout ? (
               <>
+                <ThemeToggle className="kk-mobile-theme-toggle" />
                 <div id="kk-mobile-header-actions" className="kk-mobile-header-actions" />
                 <button
                   type="button"

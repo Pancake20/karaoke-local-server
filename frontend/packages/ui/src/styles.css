@@ -1161,6 +1161,7 @@ textarea:disabled {
   display: none;
 }
 
+.kk-mobile-theme-toggle,
 .kk-mobile-header-actions,
 .kk-mobile-sidebar-actions {
   display: none;
@@ -1511,6 +1512,14 @@ textarea:disabled {
   }
 
   .kk-sidebar-footer {
+    display: none;
+  }
+
+  .kk-mobile-theme-toggle {
+    display: inline-flex;
+  }
+
+  .kk-shell-topbar > .kk-theme-toggle {
     display: none;
   }
 
