@@ -74,6 +74,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(readCollapsedPreference);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { theme } = useTheme();
   const brandWordmark = theme === 'dark' ? voidWordmarkLight : voidWordmark;
   const brandLabel =
@@ -81,6 +82,7 @@ export function AppShell({
     (brandMark && brandMark.trim().length > 0 ? brandMark.trim() : '') ||
     'Void';
   const toggleLabel = collapsed ? 'Buka sidebar' : 'Ciutkan sidebar';
+  const mobileToggleLabel = mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi';
 
   const toggleSidebar = () => {
     setCollapsed((previous) => {
@@ -91,9 +93,29 @@ export function AppShell({
   };
 
   return (
-    <div className={`kk-shell${collapsed ? ' kk-shell-collapsed' : ''}`}>
+    <div
+      className={`kk-shell${collapsed ? ' kk-shell-collapsed' : ''}${mobileMenuOpen ? ' kk-shell-mobile-open' : ''}`}
+    >
+      {mobileMenuOpen ? (
+        <div
+          className="kk-sidebar-backdrop"
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      ) : null}
       <aside className="kk-sidebar">
         <div className="kk-brand">
+          <button
+            type="button"
+            className="kk-mobile-menu-toggle"
+            aria-expanded={mobileMenuOpen}
+            aria-controls={NAV_ID}
+            aria-label={mobileToggleLabel}
+            title={mobileToggleLabel}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            <SidebarToggleIcon collapsed={!mobileMenuOpen} />
+          </button>
           <span className="kk-brand-mark" aria-hidden="true">
             <img className="kk-brand-icon" src={voidIcon} alt="" width={44} height={44} />
           </span>
@@ -132,6 +154,7 @@ export function AppShell({
                 title={collapsed ? item.label : undefined}
                 onClick={(event) => {
                   event.preventDefault();
+                  setMobileMenuOpen(false);
                   onNavigate(item.href);
                 }}
               >
