@@ -1161,6 +1161,11 @@ textarea:disabled {
   display: none;
 }
 
+.kk-mobile-header-actions,
+.kk-mobile-sidebar-actions {
+  display: none;
+}
+
 .kk-sidebar .kk-btn-secondary {
   background: var(--kk-surface);
   border-color: var(--kk-border-strong);
@@ -1506,6 +1511,25 @@ textarea:disabled {
   }
 
   .kk-sidebar-footer {
+    display: none;
+  }
+
+  .kk-mobile-header-actions:not(:empty) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .kk-mobile-sidebar-actions:not(:empty) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.45rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--kk-border);
+  }
+
+  .kk-cashier-topbar {
     display: none;
   }
 }

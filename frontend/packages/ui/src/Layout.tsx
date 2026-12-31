@@ -170,6 +170,7 @@ export function AppShell({
               </a>
             );
           })}
+          <div id="kk-mobile-sidebar-actions" className="kk-mobile-sidebar-actions" />
         </nav>
         {user ? (
           <div className="kk-userbox">
@@ -181,16 +182,19 @@ export function AppShell({
               {user.roleLabel ? <div className="kk-user-role">{user.roleLabel}</div> : null}
             </div>
             {onLogout ? (
-              <button
-                type="button"
-                className="kk-btn kk-btn-secondary kk-btn-sm kk-logout"
-                onClick={onLogout}
-                aria-label="Keluar"
-                title="Keluar"
-              >
-                <LogoutIcon className="kk-logout-icon" />
-                <span className="kk-logout-label">Keluar</span>
-              </button>
+              <>
+                <div id="kk-mobile-header-actions" className="kk-mobile-header-actions" />
+                <button
+                  type="button"
+                  className="kk-btn kk-btn-danger kk-btn-sm kk-logout"
+                  onClick={onLogout}
+                  aria-label="Keluar"
+                  title="Keluar"
+                >
+                  <LogoutIcon className="kk-logout-icon" />
+                  <span className="kk-logout-label">Keluar</span>
+                </button>
+              </>
             ) : null}
           </div>
         ) : null}

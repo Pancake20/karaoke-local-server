@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError, broadcastingAuthUrl, createRealtime, errorMessage } from '@karaoke/api-client';
 import type { RealtimeStatus } from '@karaoke/api-client';
 import {
@@ -60,6 +61,20 @@ export function CashierNotificationCenter({ role }: { role: LocalRole }) {
   const [reminderEnabled, setReminderEnabled] = useState(readReminderEnabled);
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>('stopped');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 900px)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 900px)');
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const dropdownWrapRef = useRef<HTMLDivElement | null>(null);
   const knownFnbIds = useRef<Set<string>>(new Set());
@@ -380,182 +395,207 @@ export function CashierNotificationCenter({ role }: { role: LocalRole }) {
   // Both cashier and owner use the Notification Center.
   if (role !== 'cashier' && role !== 'owner') return null;
 
+  const soundAndReminderControls = (
+    <>
+      <Button
+        size="sm"
+        variant={soundEnabled ? 'secondary' : 'ghost'}
+        className="kk-cashier-topbar-icon-btn"
+        onClick={toggleSound}
+        aria-pressed={soundEnabled}
+        aria-label={soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
+        title={soundEnabled ? 'Suara notifikasi aktif. Klik untuk membisukan.' : 'Suara notifikasi bisu. Klik untuk mengaktifkan.'}
+      >
+        {soundEnabled ? <VolumeIcon /> : <VolumeMuteIcon />}
+      </Button>
+
+      <Button
+        size="sm"
+        variant={reminderEnabled ? 'secondary' : 'ghost'}
+        className="kk-cashier-topbar-icon-btn"
+        onClick={toggleReminder}
+        aria-pressed={reminderEnabled}
+        disabled={!soundEnabled}
+        aria-label={reminderEnabled && soundEnabled ? 'Pengingat: Aktif' : 'Pengingat: Mati'}
+        title="Putar pengingat bunyi berkala setiap 30 detik selama ada pesanan atau request menunggu."
+      >
+        <ClockIcon />
+      </Button>
+    </>
+  );
+
+  const notificationDropdown = (
+    <div className="kk-notif-dropdown-wrap" ref={dropdownWrapRef}>
+      <Button
+        size="sm"
+        variant={pendingCount > 0 ? 'primary' : 'secondary'}
+        className="kk-notif-toggle kk-cashier-topbar-icon-btn"
+        onClick={() => {
+          unlockNotificationSound();
+          setPanelOpen((open) => !open);
+        }}
+        aria-haspopup="true"
+        aria-expanded={panelOpen}
+        aria-controls="kk-notif-dropdown-panel"
+        aria-label={`Pusat Notifikasi (${activeCount} aktif)`}
+        title={`Pusat Notifikasi (${activeCount} aktif)`}
+      >
+        <BellIcon />
+        {activeCount > 0 ? (
+          <span className="kk-notif-red-badge" data-testid="notif-badge">
+            {activeCount}
+          </span>
+        ) : null}
+      </Button>
+
+      {panelOpen ? (
+        <section
+          id="kk-notif-dropdown-panel"
+          className="kk-notif-dropdown"
+          aria-label="Pusat Notifikasi Kasir"
+          data-testid="notif-dropdown"
+        >
+          <div className="kk-notif-dropdown-head">
+            <div className="kk-row">
+              <h2 className="kk-section-title" style={{ margin: 0 }}>
+                Pusat Notifikasi
+              </h2>
+              {pendingCount > 0 ? <Badge tone="danger">{pendingCount} Menunggu</Badge> : null}
+            </div>
+            <div className="kk-row">
+              <Button size="sm" variant="secondary" onClick={() => void refreshSummary()}>
+                Muat ulang
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setPanelOpen(false)}>
+                Tutup
+              </Button>
+            </div>
+          </div>
+
+          {activeCount === 0 ? (
+            <p className="kk-muted" style={{ margin: 0 }}>
+              Tidak ada pesanan F&amp;B aktif atau permintaan tambah waktu saat ini.
+            </p>
+          ) : (
+            <ul className="kk-notif-list">
+              {extRequests.map((req) => (
+                <li key={`ext-${req.id}`} className="kk-notif-item">
+                  <div className="kk-notif-item-head">
+                    <div className="kk-notif-item-meta">
+                      <Badge tone="info">Request Tambah Waktu</Badge>
+                      <Badge tone="danger">Menunggu</Badge>
+                      <strong>{req.room_name}</strong>
+                      <span className="kk-muted">{formatTime(req.requested_at)}</span>
+                    </div>
+                    <strong>
+                      +{req.duration_minutes} menit · {formatIDR(req.estimated_amount)}
+                    </strong>
+                  </div>
+                  {req.note ? <p className="kk-hint" style={{ margin: 0 }}>Catatan: {req.note}</p> : null}
+                  <div className="kk-row">
+                    <Button
+                      size="sm"
+                      variant="success"
+                      loading={busyId === req.id}
+                      disabled={busyId !== null && busyId !== req.id}
+                      onClick={() => void handleApproveExtension(req)}
+                    >
+                      Setujui
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={busyId !== null}
+                      onClick={() => void handleRejectExtension(req)}
+                    >
+                      Tolak
+                    </Button>
+                  </div>
+                </li>
+              ))}
+
+              {fnbOrders.map((order) => (
+                <li key={`fnb-${order.id}`} className="kk-notif-item">
+                  <div className="kk-notif-item-head">
+                    <div className="kk-notif-item-meta">
+                      <Badge tone="warning">Pesanan F&amp;B</Badge>
+                      <Badge tone={order.status === 'pending' ? 'danger' : 'info'}>
+                        {labelFor(FNB_ORDER_STATUS_LABELS, order.status)}
+                      </Badge>
+                      <strong>{order.room_name}</strong>
+                      <span className="kk-muted">{formatTime(order.ordered_at)}</span>
+                    </div>
+                    <strong>{formatIDR(order.subtotal_amount)}</strong>
+                  </div>
+                  <ul className="kk-notif-item-lines">
+                    {order.items.map((item) => (
+                      <li key={item.id}>
+                        {item.quantity}x {item.item_name} ({formatIDR(item.subtotal)})
+                      </li>
+                    ))}
+                  </ul>
+                  {order.note ? <p className="kk-hint" style={{ margin: 0 }}>Catatan: {order.note}</p> : null}
+                  <div className="kk-row">
+                    {order.status === 'pending' ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={busyId === order.id}
+                        disabled={busyId !== null && busyId !== order.id}
+                        onClick={() => void handleProcessFnb(order)}
+                      >
+                        Proses
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="success"
+                      loading={busyId === order.id}
+                      disabled={busyId !== null && busyId !== order.id}
+                      onClick={() => void handleDeliverFnb(order)}
+                    >
+                      Diantar / Selesai
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={busyId !== null}
+                      onClick={() => void handleRejectFnb(order)}
+                    >
+                      Tolak
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+    </div>
+  );
+
+  const mobileHeaderSlot =
+    isMobile && typeof document !== 'undefined'
+      ? document.getElementById('kk-mobile-header-actions')
+      : null;
+  const mobileSidebarSlot =
+    isMobile && typeof document !== 'undefined'
+      ? document.getElementById('kk-mobile-sidebar-actions')
+      : null;
+
   return (
     <div data-testid="cashier-notification-center">
-      <div className="kk-cashier-topbar" role="region" aria-label="Kontrol notifikasi dan suara">
-        <Button
-          size="sm"
-          variant={soundEnabled ? 'secondary' : 'ghost'}
-          className="kk-cashier-topbar-icon-btn"
-          onClick={toggleSound}
-          aria-pressed={soundEnabled}
-          aria-label={soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
-          title={soundEnabled ? 'Suara notifikasi aktif. Klik untuk membisukan.' : 'Suara notifikasi bisu. Klik untuk mengaktifkan.'}
-        >
-          {soundEnabled ? <VolumeIcon /> : <VolumeMuteIcon />}
-        </Button>
-
-        <Button
-          size="sm"
-          variant={reminderEnabled ? 'secondary' : 'ghost'}
-          className="kk-cashier-topbar-icon-btn"
-          onClick={toggleReminder}
-          aria-pressed={reminderEnabled}
-          disabled={!soundEnabled}
-          aria-label={reminderEnabled && soundEnabled ? 'Pengingat: Aktif' : 'Pengingat: Mati'}
-          title="Putar pengingat bunyi berkala setiap 30 detik selama ada pesanan atau request menunggu."
-        >
-          <ClockIcon />
-        </Button>
-
-        <div className="kk-notif-dropdown-wrap" ref={dropdownWrapRef}>
-          <Button
-            size="sm"
-            variant={pendingCount > 0 ? 'primary' : 'secondary'}
-            className="kk-notif-toggle kk-cashier-topbar-icon-btn"
-            onClick={() => {
-              unlockNotificationSound();
-              setPanelOpen((open) => !open);
-            }}
-            aria-haspopup="true"
-            aria-expanded={panelOpen}
-            aria-controls="kk-notif-dropdown-panel"
-            aria-label={`Pusat Notifikasi (${activeCount} aktif)`}
-            title={`Pusat Notifikasi (${activeCount} aktif)`}
-          >
-            <BellIcon />
-            {activeCount > 0 ? (
-              <span className="kk-notif-red-badge" data-testid="notif-badge">
-                {activeCount}
-              </span>
-            ) : null}
-          </Button>
-
-          {panelOpen ? (
-            <section
-              id="kk-notif-dropdown-panel"
-              className="kk-notif-dropdown"
-              aria-label="Pusat Notifikasi Kasir"
-              data-testid="notif-dropdown"
-            >
-              <div className="kk-notif-dropdown-head">
-                <div className="kk-row">
-                  <h2 className="kk-section-title" style={{ margin: 0 }}>
-                    Pusat Notifikasi
-                  </h2>
-                  {pendingCount > 0 ? <Badge tone="danger">{pendingCount} Menunggu</Badge> : null}
-                </div>
-                <div className="kk-row">
-                  <Button size="sm" variant="secondary" onClick={() => void refreshSummary()}>
-                    Muat ulang
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setPanelOpen(false)}>
-                    Tutup
-                  </Button>
-                </div>
-              </div>
-
-              {activeCount === 0 ? (
-                <p className="kk-muted" style={{ margin: 0 }}>
-                  Tidak ada pesanan F&amp;B aktif atau permintaan tambah waktu saat ini.
-                </p>
-              ) : (
-                <ul className="kk-notif-list">
-                  {extRequests.map((req) => (
-                    <li key={`ext-${req.id}`} className="kk-notif-item">
-                      <div className="kk-notif-item-head">
-                        <div className="kk-notif-item-meta">
-                          <Badge tone="info">Request Tambah Waktu</Badge>
-                          <Badge tone="danger">Menunggu</Badge>
-                          <strong>{req.room_name}</strong>
-                          <span className="kk-muted">{formatTime(req.requested_at)}</span>
-                        </div>
-                        <strong>
-                          +{req.duration_minutes} menit · {formatIDR(req.estimated_amount)}
-                        </strong>
-                      </div>
-                      {req.note ? <p className="kk-hint" style={{ margin: 0 }}>Catatan: {req.note}</p> : null}
-                      <div className="kk-row">
-                        <Button
-                          size="sm"
-                          variant="success"
-                          loading={busyId === req.id}
-                          disabled={busyId !== null && busyId !== req.id}
-                          onClick={() => void handleApproveExtension(req)}
-                        >
-                          Setujui
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          disabled={busyId !== null}
-                          onClick={() => void handleRejectExtension(req)}
-                        >
-                          Tolak
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-
-                  {fnbOrders.map((order) => (
-                    <li key={`fnb-${order.id}`} className="kk-notif-item">
-                      <div className="kk-notif-item-head">
-                        <div className="kk-notif-item-meta">
-                          <Badge tone="warning">Pesanan F&amp;B</Badge>
-                          <Badge tone={order.status === 'pending' ? 'danger' : 'info'}>
-                            {labelFor(FNB_ORDER_STATUS_LABELS, order.status)}
-                          </Badge>
-                          <strong>{order.room_name}</strong>
-                          <span className="kk-muted">{formatTime(order.ordered_at)}</span>
-                        </div>
-                        <strong>{formatIDR(order.subtotal_amount)}</strong>
-                      </div>
-                      <ul className="kk-notif-item-lines">
-                        {order.items.map((item) => (
-                          <li key={item.id}>
-                            {item.quantity}x {item.item_name} ({formatIDR(item.subtotal)})
-                          </li>
-                        ))}
-                      </ul>
-                      {order.note ? <p className="kk-hint" style={{ margin: 0 }}>Catatan: {order.note}</p> : null}
-                      <div className="kk-row">
-                        {order.status === 'pending' ? (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            loading={busyId === order.id}
-                            disabled={busyId !== null && busyId !== order.id}
-                            onClick={() => void handleProcessFnb(order)}
-                          >
-                            Proses
-                          </Button>
-                        ) : null}
-                        <Button
-                          size="sm"
-                          variant="success"
-                          loading={busyId === order.id}
-                          disabled={busyId !== null && busyId !== order.id}
-                          onClick={() => void handleDeliverFnb(order)}
-                        >
-                          Diantar / Selesai
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          disabled={busyId !== null}
-                          onClick={() => void handleRejectFnb(order)}
-                        >
-                          Tolak
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ) : null}
+      {isMobile && mobileHeaderSlot && mobileSidebarSlot ? (
+        <>
+          {createPortal(soundAndReminderControls, mobileSidebarSlot)}
+          {createPortal(notificationDropdown, mobileHeaderSlot)}
+        </>
+      ) : (
+        <div className="kk-cashier-topbar" role="region" aria-label="Kontrol notifikasi dan suara">
+          {soundAndReminderControls}
+          {notificationDropdown}
         </div>
-      </div>
+      )}
 
       {pendingCount > 0 && !panelOpen ? (
         <div className="kk-notif-banner" role="alert">
